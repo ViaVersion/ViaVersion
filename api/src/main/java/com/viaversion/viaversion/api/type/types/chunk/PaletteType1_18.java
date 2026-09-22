@@ -34,10 +34,24 @@ import io.netty.buffer.ByteBuf;
 public class PaletteType1_18 extends PaletteTypeBase {
     protected final int globalPaletteBits;
     protected final PaletteType type;
+    protected final int entryCount;
+    protected final int highestBitsPerValue;
 
     public PaletteType1_18(final PaletteType type, final int globalPaletteBits) {
+        this(type, globalPaletteBits, type.size(), type.highestBitsPerValue());
+    }
+
+    /**
+     * @param type                palette type
+     * @param globalPaletteBits   bits per value of the global palette
+     * @param entryCount          number of entries in the section
+     * @param highestBitsPerValue highest bits per value of a local palette before switching to the global palette
+     */
+    public PaletteType1_18(final PaletteType type, final int globalPaletteBits, final int entryCount, final int highestBitsPerValue) {
         this.globalPaletteBits = globalPaletteBits;
         this.type = type;
+        this.entryCount = entryCount;
+        this.highestBitsPerValue = highestBitsPerValue;
     }
 
     @Override
@@ -46,13 +60,13 @@ public class PaletteType1_18 extends PaletteTypeBase {
         final DataPaletteImpl palette;
         if (bitsPerValue == 0) {
             // Single value storage
-            palette = new DataPaletteImpl(type.size(), 1);
+            palette = new DataPaletteImpl(entryCount, 1);
             palette.addId(Types.VAR_INT.readPrimitive(buffer));
             readValues(buffer, 0, palette);
             return palette;
         }
 
-        if (bitsPerValue < 0 || bitsPerValue > type.highestBitsPerValue()) {
+        if (bitsPerValue < 0 || bitsPerValue > highestBitsPerValue) {
             bitsPerValue = globalPaletteBits;
         } else if (type == PaletteType.BLOCKS && bitsPerValue < 4) {
             bitsPerValue = 4; // Linear block palette values are always 4 bits
@@ -61,12 +75,12 @@ public class PaletteType1_18 extends PaletteTypeBase {
         // Read palette
         if (bitsPerValue != globalPaletteBits) {
             final int paletteLength = Types.VAR_INT.readPrimitive(buffer);
-            palette = new DataPaletteImpl(type.size(), paletteLength);
+            palette = new DataPaletteImpl(entryCount, paletteLength);
             for (int i = 0; i < paletteLength; i++) {
                 palette.addId(Types.VAR_INT.readPrimitive(buffer));
             }
         } else {
-            palette = new DataPaletteImpl(type.size());
+            palette = new DataPaletteImpl(entryCount);
         }
 
         // Read values
@@ -81,10 +95,10 @@ public class PaletteType1_18 extends PaletteTypeBase {
         }
 
         final int valuesPerLong = (char) (64 / bitsPerValue);
-        final int expectedLength = (type.size() + valuesPerLong - 1) / valuesPerLong;
+        final int expectedLength = (entryCount + valuesPerLong - 1) / valuesPerLong;
         if (values.length == expectedLength) {
             if (bitsPerValue == globalPaletteBits) {
-                CompactArrayUtil.iterateCompactArrayWithPadding(bitsPerValue, type.size(), values, palette::setIdAt);
+                CompactArrayUtil.iterateCompactArrayWithPadding(bitsPerValue, entryCount, values, palette::setIdAt);
             } else {
                 palette.setPaletteIndexes(values, bitsPerValue, valuesPerLong);
             }
@@ -123,7 +137,7 @@ public class PaletteType1_18 extends PaletteTypeBase {
             return;
         }
 
-        final long[] values = palette.createPackedValues(bitsPerValue, type.size(), bitsPerValue == globalPaletteBits);
+        final long[] values = palette.createPackedValues(bitsPerValue, entryCount, bitsPerValue == globalPaletteBits);
         Types.LONG_ARRAY_PRIMITIVE.write(buffer, values);
     }
 
@@ -131,7 +145,7 @@ public class PaletteType1_18 extends PaletteTypeBase {
         // 1, 2, and 3 bit linear block palettes can't be read by the client
         final int min = type == PaletteType.BLOCKS ? 4 : 1;
         int bitsPerValue = Math.max(min, MathUtil.ceilLog2(size));
-        if (bitsPerValue > type.highestBitsPerValue()) {
+        if (bitsPerValue > highestBitsPerValue) {
             bitsPerValue = globalPaletteBits;
         }
         return bitsPerValue;
@@ -157,7 +171,7 @@ public class PaletteType1_18 extends PaletteTypeBase {
             }
 
             final int valuesPerLong = 64 / bitsPerValue;
-            final int values = (type.size() + valuesPerLong - 1) / valuesPerLong;
+            final int values = (entryCount + valuesPerLong - 1) / valuesPerLong;
             serializedValuesSize = serializedValuesSize(values);
         }
 

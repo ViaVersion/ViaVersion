@@ -1,0 +1,96 @@
+/*
+ * This file is part of ViaVersion - https://github.com/ViaVersion/ViaVersion
+ * Copyright (C) 2016-2026 ViaVersion and contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package com.viaversion.viaversion.protocols.v26_3to26_4.rewriter;
+
+import com.viaversion.viaversion.api.minecraft.entities.EntityType;
+import com.viaversion.viaversion.api.minecraft.entities.EntityTypes26_3;
+import com.viaversion.viaversion.api.minecraft.entitydata.types.EntityDataTypes26_3;
+import com.viaversion.viaversion.api.type.Types;
+import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPacket26_3;
+import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPackets26_3;
+import com.viaversion.viaversion.protocols.v26_3to26_4.Protocol26_3To26_4;
+import com.viaversion.viaversion.rewriter.EntityRewriter;
+
+public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPacket26_3, Protocol26_3To26_4> {
+
+    private static final int ENTITY_PATHS_SUBSCRIPTION_ID = 5;
+
+    public EntityPacketRewriter26_4(final Protocol26_3To26_4 protocol) {
+        super(protocol);
+    }
+
+    @Override
+    public void registerPackets() {
+        protocol.appendClientbound(ClientboundPackets26_3.RESPAWN, wrapper -> {
+            wrapper.resetReader();
+
+            wrapper.passthrough(Types.VAR_INT); // Dimension
+            wrapper.passthrough(Types.STRING); // World
+
+            wrapper.read(Types.LONG); // Seed
+        });
+        protocol.appendClientbound(ClientboundPackets26_3.LOGIN, wrapper -> {
+            wrapper.resetReader();
+
+            wrapper.passthrough(Types.INT); // Entity ID
+            wrapper.passthrough(Types.BOOLEAN); // Hardcore
+            wrapper.passthrough(Types.STRING_ARRAY); // World List
+            wrapper.passthrough(Types.VAR_INT); // Max players
+            wrapper.passthrough(Types.VAR_INT); // View distance
+            wrapper.passthrough(Types.VAR_INT); // Simulation distance
+            wrapper.passthrough(Types.BOOLEAN); // Reduced debug info
+            wrapper.passthrough(Types.BOOLEAN); // Show death screen
+            wrapper.passthrough(Types.BOOLEAN); // Limited crafting
+
+            wrapper.passthrough(Types.VAR_INT);
+            wrapper.passthrough(Types.STRING);
+
+            wrapper.read(Types.LONG); // Seed
+        });
+
+        protocol.registerClientbound(ClientboundPackets26_3.DEBUG_ENTITY_VALUE, wrapper -> {
+            wrapper.passthrough(Types.VAR_INT); // Entity id
+            final int subscriptionId = wrapper.passthrough(Types.VAR_INT);
+            final boolean hasValue = wrapper.passthrough(Types.BOOLEAN);
+            if (hasValue && subscriptionId == ENTITY_PATHS_SUBSCRIPTION_ID) {
+                wrapper.passthroughAll(); // Path and max node distance
+                wrapper.write(Types.VAR_INT, 0); // Stuck countdown
+            }
+        });
+    }
+
+    @Override
+    protected void registerRewrites() {
+        final EntityDataTypes26_3 entityDataTypes = protocol.mappedTypes().entityDataTypes();
+        //dataTypeMapper().register();
+        registerEntityDataTypeHandler(
+            entityDataTypes.itemType,
+            entityDataTypes.blockStateType,
+            entityDataTypes.optionalBlockStateType,
+            entityDataTypes.particleType,
+            entityDataTypes.particlesType,
+            entityDataTypes.componentType,
+            entityDataTypes.optionalComponentType
+        );
+    }
+
+    @Override
+    public EntityType typeFromId(final int type) {
+        return EntityTypes26_3.getTypeFromId(type);
+    }
+}

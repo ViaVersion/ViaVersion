@@ -18,14 +18,14 @@
 package com.viaversion.viaversion.protocols.template;
 
 import com.viaversion.viaversion.api.minecraft.entities.EntityType;
-import com.viaversion.viaversion.api.minecraft.entities.EntityTypes1_21_11;
-import com.viaversion.viaversion.api.minecraft.entitydata.types.EntityDataTypes26_1;
-import com.viaversion.viaversion.protocols.v1_21_11to26_1.packet.ClientboundPacket26_1;
+import com.viaversion.viaversion.api.minecraft.entities.EntityTypes26_3;
+import com.viaversion.viaversion.api.minecraft.entitydata.types.EntityDataTypes26_3;
+import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPacket26_3;
 import com.viaversion.viaversion.rewriter.EntityRewriter;
 
 // Replace if needed
-//  EntityTypes1_21_11
-final class EntityPacketRewriter99_1 extends EntityRewriter<ClientboundPacket26_1, Protocol98_1To99_1> {
+//  EntityTypes26_3
+final class EntityPacketRewriter99_1 extends EntityRewriter<ClientboundPacket26_3, Protocol98_1To99_1> {
 
     public EntityPacketRewriter99_1(final Protocol98_1To99_1 protocol) {
         super(protocol);
@@ -38,7 +38,7 @@ final class EntityPacketRewriter99_1 extends EntityRewriter<ClientboundPacket26_
 
     @Override
     protected void registerRewrites() {
-        final EntityDataTypes26_1 entityDataTypes = protocol.mappedTypes().entityDataTypes();
+        final EntityDataTypes26_3 entityDataTypes = protocol.mappedTypes().entityDataTypes();
         dataTypeMapper().register();
         /* ... or like this for additions and removals that are not at the very end
         dataTypeMapper()
@@ -61,6 +61,6 @@ final class EntityPacketRewriter99_1 extends EntityRewriter<ClientboundPacket26_
 
     @Override
     public EntityType typeFromId(final int type) {
-        return EntityTypes1_21_11.getTypeFromId(type);
+        return EntityTypes26_3.getTypeFromId(type);
     }
 }

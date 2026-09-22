@@ -36,6 +36,10 @@ public final class PaletteType1_21_5 extends PaletteType1_18 {
         super(type, globalPaletteBits);
     }
 
+    public PaletteType1_21_5(final PaletteType type, final int globalPaletteBits, final int entryCount, final int highestBitsPerValue) {
+        super(type, globalPaletteBits, entryCount, highestBitsPerValue);
+    }
+
     @Override
     protected void readValues(final ByteBuf buffer, final int bitsPerValue, final DataPaletteImpl palette) {
         if (bitsPerValue == 0) {
@@ -43,11 +47,11 @@ public final class PaletteType1_21_5 extends PaletteType1_18 {
         }
 
         final int valuesPerLong = (char) (64 / bitsPerValue);
-        final int expectedLength = (type.size() + valuesPerLong - 1) / valuesPerLong;
+        final int expectedLength = (entryCount + valuesPerLong - 1) / valuesPerLong;
         final long[] values = LongArrayType.readFixedLength(buffer, expectedLength);
         if (values.length != 0) {
             if (bitsPerValue == globalPaletteBits) {
-                CompactArrayUtil.iterateCompactArrayWithPadding(bitsPerValue, type.size(), values, palette::setIdAt);
+                CompactArrayUtil.iterateCompactArrayWithPadding(bitsPerValue, entryCount, values, palette::setIdAt);
             } else {
                 palette.setPaletteIndexes(values, bitsPerValue, valuesPerLong);
             }
@@ -60,7 +64,7 @@ public final class PaletteType1_21_5 extends PaletteType1_18 {
             return;
         }
 
-        final long[] values = palette.createPackedValues(bitsPerValue, type.size(), bitsPerValue == globalPaletteBits);
+        final long[] values = palette.createPackedValues(bitsPerValue, entryCount, bitsPerValue == globalPaletteBits);
         LongArrayType.writeFixedLength(buffer, values);
     }
 

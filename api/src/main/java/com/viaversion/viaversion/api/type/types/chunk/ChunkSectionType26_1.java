@@ -37,6 +37,10 @@ public class ChunkSectionType26_1 extends ChunkSectionType1_18 {
         );
     }
 
+    protected ChunkSectionType26_1(final PaletteTypeBase blockPaletteType, final PaletteTypeBase biomePaletteType) {
+        super(blockPaletteType, biomePaletteType);
+    }
+
     @Override
     public ChunkSection read(final ByteBuf buffer) {
         final ChunkSection chunkSection = new ChunkSectionImpl();
