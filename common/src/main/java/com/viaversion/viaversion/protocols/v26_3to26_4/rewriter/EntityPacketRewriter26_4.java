@@ -18,7 +18,7 @@
 package com.viaversion.viaversion.protocols.v26_3to26_4.rewriter;
 
 import com.viaversion.viaversion.api.minecraft.entities.EntityType;
-import com.viaversion.viaversion.api.minecraft.entities.EntityTypes26_3;
+import com.viaversion.viaversion.api.minecraft.entities.EntityTypes26_4;
 import com.viaversion.viaversion.api.minecraft.entitydata.types.EntityDataTypes26_3;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPacket26_3;
@@ -77,7 +77,6 @@ public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPa
     @Override
     protected void registerRewrites() {
         final EntityDataTypes26_3 entityDataTypes = protocol.mappedTypes().entityDataTypes();
-        //dataTypeMapper().register();
         registerEntityDataTypeHandler(
             entityDataTypes.itemType,
             entityDataTypes.blockStateType,
@@ -87,10 +86,12 @@ public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPa
             entityDataTypes.componentType,
             entityDataTypes.optionalComponentType
         );
+
+        filter().type(EntityTypes26_4.ZOMBIE).addIndex(19); // Frotsbite conversion
     }
 
     @Override
     public EntityType typeFromId(final int type) {
-        return EntityTypes26_3.getTypeFromId(type);
+        return EntityTypes26_4.getTypeFromId(type);
     }
 }

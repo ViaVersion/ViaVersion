@@ -19,8 +19,8 @@ package com.viaversion.viaversion.protocols.v26_3to26_4;
 
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.data.MappingData;
-import com.viaversion.viaversion.api.data.MappingDataBase;
 import com.viaversion.viaversion.api.minecraft.data.version.StructuredDataKeys26_3;
+import com.viaversion.viaversion.api.minecraft.entities.EntityTypes26_4;
 import com.viaversion.viaversion.api.minecraft.entitydata.types.EntityDataTypes26_3;
 import com.viaversion.viaversion.api.protocol.AbstractProtocol;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
@@ -38,6 +38,7 @@ import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPackets
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ServerboundPacket26_3;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ServerboundPackets26_3;
 import com.viaversion.viaversion.protocols.v26_2to26_3.rewriter.RecipeDisplayRewriter26_3;
+import com.viaversion.viaversion.protocols.v26_3to26_4.data.MappingData26_4;
 import com.viaversion.viaversion.protocols.v26_3to26_4.rewriter.BlockItemPacketRewriter26_4;
 import com.viaversion.viaversion.protocols.v26_3to26_4.rewriter.BlockPacketRewriter26_4;
 import com.viaversion.viaversion.protocols.v26_3to26_4.rewriter.ComponentRewriter26_4;
@@ -52,7 +53,7 @@ import static com.viaversion.viaversion.util.ProtocolUtil.packetTypeMap;
 
 public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket26_3, ClientboundPacket26_3, ServerboundPacket26_3, ServerboundPacket26_3> {
 
-    public static final MappingData MAPPINGS = new MappingDataBase("26.3", "26.4");
+    public static final MappingData26_4 MAPPINGS = new MappingData26_4();
     private final EntityPacketRewriter26_4 entityRewriter = new EntityPacketRewriter26_4(this);
     private final BlockItemPacketRewriter26_4 itemRewriter = new BlockItemPacketRewriter26_4(this);
     private final BlockPacketRewriter26_4 blockRewriter = new BlockPacketRewriter26_4(this);
@@ -74,6 +75,13 @@ public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket
         registerClientbound(ClientboundConfigurationPackets26_3.TRANSFER, this::handleTransfer);
 
         blockRewriter.registerChunksBiomes(ClientboundPackets26_3.CHUNKS_BIOMES);
+
+        appendClientbound(ClientboundConfigurationPackets26_3.FINISH_CONFIGURATION, wrapper -> {
+            final PacketWrapper blockSoundSetsPacket = wrapper.create(ClientboundConfigurationPackets26_3.REGISTRY_DATA);
+            blockSoundSetsPacket.write(Types.STRING, "block_sound_set");
+            blockSoundSetsPacket.write(Types.REGISTRY_ENTRY_ARRAY, registryDataRewriter.entriesFromTag(MAPPINGS.blockSoundSetRegistry()));
+            blockSoundSetsPacket.send(Protocol26_3To26_4.class);
+        });
 
         // Client intention now allows additional query params, but those are backwards compatible.
         // Strip down if needed to stay under the old 255 limit
@@ -104,6 +112,7 @@ public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket
 
     @Override
     protected void onMappingDataLoaded() {
+        EntityTypes26_4.initialize(this);
         super.onMappingDataLoaded();
     }
 
