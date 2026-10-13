@@ -207,14 +207,43 @@ public class ParticleRewriter<C extends ClientboundPacketType> implements com.vi
             passthroughParticle(wrapper); // Explosion particle
             soundRewriter.handleSoundHolder(wrapper);
 
-            final int blockParticles = wrapper.passthrough(Types.VAR_INT);
-            for (int i = 0; i < blockParticles; i++) {
-                passthroughParticle(wrapper);
-                wrapper.passthrough(Types.FLOAT); // Scaling
-                wrapper.passthrough(Types.FLOAT); // Speed
-                wrapper.passthrough(Types.VAR_INT); // Weight
-            }
+            passthroughExplosionBlockParticles(wrapper);
         });
+    }
+
+    public void registerExplode26_4(final C packetType) {
+        final SoundRewriter<C> soundRewriter = new SoundRewriter<>(protocol);
+        protocol.registerClientbound(packetType, wrapper -> {
+            wrapper.passthrough(Types.DOUBLE); // X
+            wrapper.passthrough(Types.DOUBLE); // Y
+            wrapper.passthrough(Types.DOUBLE); // Z
+            wrapper.passthrough(Types.FLOAT); // Power
+            wrapper.passthrough(Types.INT); // Block count
+            if (wrapper.passthrough(Types.BOOLEAN)) {
+                wrapper.passthrough(Types.DOUBLE); // Knockback X
+                wrapper.passthrough(Types.DOUBLE); // Knockback Y
+                wrapper.passthrough(Types.DOUBLE); // Knockback Z
+            }
+
+            if (wrapper.passthrough(Types.BOOLEAN)) {
+                passthroughParticle(wrapper); // Explosion particle
+            }
+            if (wrapper.passthrough(Types.BOOLEAN)) {
+                soundRewriter.soundHolderHandler().handle(wrapper); // Explosion sound
+            }
+
+            passthroughExplosionBlockParticles(wrapper);
+        });
+    }
+
+    private void passthroughExplosionBlockParticles(final PacketWrapper wrapper) {
+        final int blockParticles = wrapper.passthrough(Types.VAR_INT);
+        for (int i = 0; i < blockParticles; i++) {
+            passthroughParticle(wrapper);
+            wrapper.passthrough(Types.FLOAT); // Scaling
+            wrapper.passthrough(Types.FLOAT); // Speed
+            wrapper.passthrough(Types.VAR_INT); // Weight
+        }
     }
 
     public Particle passthroughParticle(final PacketWrapper wrapper) {

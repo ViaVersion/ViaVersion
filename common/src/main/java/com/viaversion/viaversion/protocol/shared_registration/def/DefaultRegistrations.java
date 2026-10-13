@@ -75,7 +75,8 @@ public final class DefaultRegistrations {
                 .to(ProtocolVersion.v1_21_4, ParticleRegistrations::registerParticlePackets1_21_2)
                 .to(ProtocolVersion.v1_21_9, ParticleRegistrations::registerParticlePackets1_21_4)
                 .to(ProtocolVersion.v26_3, ParticleRegistrations::registerParticlePackets1_21_9)
-                .since(ParticleRegistrations::registerParticlePackets26_3)
+                .to(ProtocolVersion.v26_4, ParticleRegistrations::registerParticlePackets26_3)
+                .since(ParticleRegistrations::registerParticlePackets26_4)
             )
 
             .ranges(TextComponentRegistrations::text, ProtocolVersion.v1_12_2, b -> b

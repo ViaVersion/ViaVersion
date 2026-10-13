@@ -76,6 +76,32 @@ public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket
 
         blockRewriter.registerChunksBiomes(ClientboundPackets26_3.CHUNKS_BIOMES);
 
+        appendClientbound(ClientboundPackets26_3.EXPLODE, wrapper -> {
+            final boolean playSound = wrapper.read(Types.BOOLEAN);
+            wrapper.resetReader();
+
+            wrapper.passthrough(Types.DOUBLE); // X
+            wrapper.passthrough(Types.DOUBLE); // Y
+            wrapper.passthrough(Types.DOUBLE); // Z
+            wrapper.passthrough(Types.FLOAT); // Power
+            wrapper.passthrough(Types.INT); // Block count
+            if (wrapper.passthrough(Types.BOOLEAN)) {
+                wrapper.passthrough(Types.DOUBLE); // Knockback X
+                wrapper.passthrough(Types.DOUBLE); // Knockback Y
+                wrapper.passthrough(Types.DOUBLE); // Knockback Z
+            }
+
+            wrapper.write(Types.BOOLEAN, true);
+            wrapper.passthrough(mappedTypes().particle()); // Explosion particle
+
+            wrapper.write(Types.BOOLEAN, playSound);
+            if (playSound) {
+                wrapper.passthrough(Types.SOUND_EVENT); // Explosion sound
+            } else {
+                wrapper.read(Types.SOUND_EVENT);
+            }
+        });
+
         appendClientbound(ClientboundConfigurationPackets26_3.FINISH_CONFIGURATION, wrapper -> {
             final PacketWrapper blockSoundSetsPacket = wrapper.create(ClientboundConfigurationPackets26_3.REGISTRY_DATA);
             blockSoundSetsPacket.write(Types.STRING, "block_sound_set");
