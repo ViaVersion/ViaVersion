@@ -19,6 +19,8 @@ package com.viaversion.viaversion.protocols.v26_3to26_4;
 
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.data.MappingData;
+import com.viaversion.viaversion.api.minecraft.Holder;
+import com.viaversion.viaversion.api.minecraft.SoundEvent;
 import com.viaversion.viaversion.api.minecraft.data.version.StructuredDataKeys26_3;
 import com.viaversion.viaversion.api.minecraft.entities.EntityTypes26_4;
 import com.viaversion.viaversion.api.minecraft.entitydata.types.EntityDataTypes26_3;
@@ -46,6 +48,7 @@ import com.viaversion.viaversion.protocols.v26_3to26_4.rewriter.EntityPacketRewr
 import com.viaversion.viaversion.rewriter.ParticleRewriter;
 import com.viaversion.viaversion.rewriter.RecipeDisplayRewriter;
 import com.viaversion.viaversion.rewriter.RegistryDataRewriter;
+import com.viaversion.viaversion.rewriter.SoundRewriter;
 import com.viaversion.viaversion.rewriter.TagRewriter;
 import com.viaversion.viaversion.rewriter.text.NBTComponentRewriter;
 
@@ -62,6 +65,7 @@ public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket
     private final NBTComponentRewriter<ClientboundPacket26_3> componentRewriter = new ComponentRewriter26_4(this);
     private final RecipeDisplayRewriter<ClientboundPacket26_3> recipeRewriter = new RecipeDisplayRewriter26_3<>(this);
     private final RegistryDataRewriter registryDataRewriter = new RegistryDataRewriter(this);
+    private final SoundRewriter<ClientboundPacket26_3> soundRewriter = new SoundRewriter<>(this);
 
     public Protocol26_3To26_4() {
         super(ClientboundPacket26_3.class, ClientboundPacket26_3.class, ServerboundPacket26_3.class, ServerboundPacket26_3.class);
@@ -76,10 +80,7 @@ public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket
 
         blockRewriter.registerChunksBiomes(ClientboundPackets26_3.CHUNKS_BIOMES);
 
-        appendClientbound(ClientboundPackets26_3.EXPLODE, wrapper -> {
-            final boolean playSound = wrapper.read(Types.BOOLEAN);
-            wrapper.resetReader();
-
+        replaceClientbound(ClientboundPackets26_3.EXPLODE, wrapper -> {
             wrapper.passthrough(Types.DOUBLE); // X
             wrapper.passthrough(Types.DOUBLE); // Y
             wrapper.passthrough(Types.DOUBLE); // Z
@@ -91,14 +92,23 @@ public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket
                 wrapper.passthrough(Types.DOUBLE); // Knockback Z
             }
 
-            wrapper.write(Types.BOOLEAN, true);
-            wrapper.passthrough(mappedTypes().particle()); // Explosion particle
+            wrapper.write(Types.BOOLEAN, true); // Explosion particle is now optional
+            particleRewriter.passthroughParticle(wrapper);
 
-            wrapper.write(Types.BOOLEAN, playSound);
-            if (playSound) {
-                wrapper.passthrough(Types.SOUND_EVENT); // Explosion sound
-            } else {
-                wrapper.read(Types.SOUND_EVENT);
+            // Explosion sound is now optional, set after reading the removed play sound boolean at the end
+            final Holder<SoundEvent> sound = wrapper.read(Types.SOUND_EVENT);
+            wrapper.write(Types.OPTIONAL_SOUND_EVENT, null);
+
+            final int blockParticles = wrapper.passthrough(Types.VAR_INT);
+            for (int i = 0; i < blockParticles; i++) {
+                particleRewriter.passthroughParticle(wrapper);
+                wrapper.passthrough(Types.FLOAT); // Scaling
+                wrapper.passthrough(Types.FLOAT); // Speed
+                wrapper.passthrough(Types.VAR_INT); // Weight
+            }
+
+            if (wrapper.read(Types.BOOLEAN)) {
+                wrapper.set(Types.OPTIONAL_SOUND_EVENT, 0, soundRewriter.rewriteOptionalSoundEvent(sound));
             }
         });
 

@@ -19,7 +19,9 @@ package com.viaversion.viaversion.rewriter;
 
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.data.ParticleMappings;
+import com.viaversion.viaversion.api.minecraft.Holder;
 import com.viaversion.viaversion.api.minecraft.Particle;
+import com.viaversion.viaversion.api.minecraft.SoundEvent;
 import com.viaversion.viaversion.api.minecraft.item.Item;
 import com.viaversion.viaversion.api.protocol.Protocol;
 import com.viaversion.viaversion.api.protocol.packet.ClientboundPacketType;
@@ -228,9 +230,8 @@ public class ParticleRewriter<C extends ClientboundPacketType> implements com.vi
             if (wrapper.passthrough(Types.BOOLEAN)) {
                 passthroughParticle(wrapper); // Explosion particle
             }
-            if (wrapper.passthrough(Types.BOOLEAN)) {
-                soundRewriter.soundHolderHandler().handle(wrapper); // Explosion sound
-            }
+            final Holder<SoundEvent> sound = wrapper.read(Types.OPTIONAL_SOUND_EVENT);
+            wrapper.write(Types.OPTIONAL_SOUND_EVENT, sound != null ? soundRewriter.rewriteOptionalSoundEvent(sound) : null); // Explosion sound
 
             passthroughExplosionBlockParticles(wrapper);
         });
