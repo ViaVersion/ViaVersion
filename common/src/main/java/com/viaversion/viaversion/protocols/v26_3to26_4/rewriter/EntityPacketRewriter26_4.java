@@ -77,6 +77,7 @@ public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPa
     @Override
     protected void registerRewrites() {
         final EntityDataTypes26_3 entityDataTypes = protocol.mappedTypes().entityDataTypes();
+        dataTypeMapper().register();
         registerEntityDataTypeHandler(
             entityDataTypes.itemType,
             entityDataTypes.blockStateType,

@@ -265,7 +265,7 @@ public final class Protocol1_18_2To1_19 extends AbstractProtocol<ClientboundPack
             }
         });
 
-        registerClientbound(State.LOGIN, ClientboundLoginPackets.HELLO, new PacketHandlers() {
+        registerClientbound(State.LOGIN, ClientboundLoginPackets.KEY, new PacketHandlers() {
             @Override
             public void register() {
                 map(Types.STRING); // Server id

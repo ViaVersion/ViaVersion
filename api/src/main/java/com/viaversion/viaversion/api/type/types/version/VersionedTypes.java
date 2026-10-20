@@ -56,4 +56,5 @@ public final class VersionedTypes {
     public static final Types26_1<StructuredDataKeys1_21_11, EntityDataTypes26_1> V26_1 = new Types26_1<>(StructuredDataKeys1_21_11::new, EntityDataTypes26_1::new);
     public static final Types26_1<StructuredDataKeys26_2, EntityDataTypes26_1> V26_2 = new Types26_1<>(StructuredDataKeys26_2::new, EntityDataTypes26_1::new);
     public static final Types26_1<StructuredDataKeys26_3, EntityDataTypes26_3> V26_3 = new Types26_1<>(StructuredDataKeys26_3::new, EntityDataTypes26_3::new);
+    public static final Types26_1<StructuredDataKeys26_3, EntityDataTypes26_3> V26_4 = new Types26_1<>(StructuredDataKeys26_3::new, EntityDataTypes26_3::new);
 }

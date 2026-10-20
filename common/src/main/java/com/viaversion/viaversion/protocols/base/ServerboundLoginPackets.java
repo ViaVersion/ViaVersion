@@ -25,7 +25,8 @@ public enum ServerboundLoginPackets implements BaseServerboundPacket {
     ENCRYPTION_KEY, // 0x01
     CUSTOM_QUERY_ANSWER, // 0x02
     LOGIN_ACKNOWLEDGED, // 0x03
-    COOKIE_RESPONSE; // 0x04
+    COOKIE_RESPONSE, // 0x04
+    OPTIONS_APPLIED; // 0x05
 
     @Override
     public final int getId() {

@@ -19,14 +19,21 @@ package com.viaversion.viaversion.protocols.v26_3to26_4.rewriter;
 
 import com.viaversion.nbt.tag.CompoundTag;
 import com.viaversion.viaversion.api.connection.UserConnection;
+import com.viaversion.viaversion.api.minecraft.Holder;
+import com.viaversion.viaversion.api.minecraft.SoundEvent;
 import com.viaversion.viaversion.api.minecraft.data.StructuredDataContainer;
+import com.viaversion.viaversion.api.minecraft.data.StructuredDataKey;
 import com.viaversion.viaversion.api.minecraft.item.Item;
+import com.viaversion.viaversion.api.minecraft.item.data.Equippable;
+import com.viaversion.viaversion.api.minecraft.item.data.consumable.Consumable1_21_2;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPacket26_3;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ServerboundPacket26_3;
 import com.viaversion.viaversion.protocols.v26_3to26_4.Protocol26_3To26_4;
 import com.viaversion.viaversion.rewriter.StructuredItemRewriter;
 
 public final class BlockItemPacketRewriter26_4 extends StructuredItemRewriter<ClientboundPacket26_3, ServerboundPacket26_3, Protocol26_3To26_4> {
+
+    private static final Holder<SoundEvent> EMPTY_SOUND = Holder.of(new SoundEvent("minecraft:intentionally_empty", null));
 
     public BlockItemPacketRewriter26_4(final Protocol26_3To26_4 protocol) {
         super(protocol);
@@ -55,9 +62,25 @@ public final class BlockItemPacketRewriter26_4 extends StructuredItemRewriter<Cl
     }
 
     public static void upgradeData(final StructuredDataContainer container) {
+        container.replaceKey(StructuredDataKey.CONSUMABLE26_3, StructuredDataKey.CONSUMABLE26_4);
+        container.replaceKey(StructuredDataKey.EQUIPPABLE1_21_6, StructuredDataKey.EQUIPPABLE26_4);
     }
 
     public static void downgradeData(final StructuredDataContainer container) {
+        container.replace(StructuredDataKey.CONSUMABLE26_4, StructuredDataKey.CONSUMABLE26_3, consumable -> {
+            if (consumable.sound() != null) {
+                return consumable;
+            }
+            return new Consumable1_21_2(consumable.consumeSeconds(), consumable.animationType(), EMPTY_SOUND, consumable.hasConsumeParticles(), consumable.consumeEffects());
+        });
+        container.replace(StructuredDataKey.EQUIPPABLE26_4, StructuredDataKey.EQUIPPABLE1_21_6, equippable -> {
+            if (equippable.soundEvent() != null && equippable.shearingSound() != null) {
+                return equippable;
+            }
+            return new Equippable(equippable.equipmentSlot(), equippable.soundEvent() != null ? equippable.soundEvent() : EMPTY_SOUND, equippable.model(),
+                equippable.cameraOverlay(), equippable.allowedEntities(), equippable.dispensable(), equippable.swappable(), equippable.damageOnHurt(),
+                equippable.equipOnInteract(), equippable.canBeSheared(), equippable.shearingSound() != null ? equippable.shearingSound() : EMPTY_SOUND);
+        });
     }
 
     @Override

@@ -128,7 +128,7 @@ public class ClientboundBaseProtocol1_7 extends AbstractProtocol<BaseClientbound
             }
         });
 
-        registerClientbound(ClientboundLoginPackets.LOGIN_COMPRESSION, wrapper -> {
+        registerClientbound(ClientboundLoginPackets.SETUP_COMPRESSION, wrapper -> {
             final int threshold = wrapper.passthrough(Types.VAR_INT);
             wrapper.user().getProtocolInfo().setCompressionEnabled(threshold >= 0);
         });
