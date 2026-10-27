@@ -179,7 +179,6 @@ public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket
             storables.clearPendingEncryptionKey();
         });
         registerClientbound(State.LOGIN, ClientboundLoginPackets.SETUP_COMPRESSION, wrapper -> {
-            System.out.println(wrapper.user().isClientSide());
             if (!wrapper.user().isClientSide()) {
                 // Servers enable compression once this packet has been sent, hold that back until the client has acknowledged it
                 final CompressionOptionsHandler handler = new CompressionOptionsHandler(COMPRESSION_OPTION);
