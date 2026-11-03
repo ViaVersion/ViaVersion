@@ -20,6 +20,7 @@ package com.viaversion.viaversion.protocols.v26_3to26_4.rewriter;
 import com.viaversion.viaversion.api.minecraft.entities.EntityType;
 import com.viaversion.viaversion.api.minecraft.entities.EntityTypes26_4;
 import com.viaversion.viaversion.api.minecraft.entitydata.types.EntityDataTypes26_3;
+import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPacket26_3;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPackets26_3;
@@ -43,6 +44,9 @@ public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPa
             wrapper.passthrough(Types.STRING); // World
 
             wrapper.read(Types.LONG); // Seed
+            wrapper.passthrough(Types.VAR_INT); // Gamemode
+            wrapper.passthrough(Types.OPTIONAL_VAR_INT); // Previous gamemode
+            wrapper.read(Types.BOOLEAN); // Debug
         });
         protocol.appendClientbound(ClientboundPackets26_3.LOGIN, wrapper -> {
             wrapper.resetReader();
@@ -61,6 +65,28 @@ public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPa
             wrapper.passthrough(Types.STRING);
 
             wrapper.read(Types.LONG); // Seed
+            wrapper.passthrough(Types.VAR_INT); // Gamemode
+            wrapper.passthrough(Types.OPTIONAL_VAR_INT); // Previous gamemode
+            wrapper.read(Types.BOOLEAN); // Debug
+        });
+
+        protocol.registerClientbound(ClientboundPackets26_3.MOVE_ENTITY_POS, this::handleVecDelta);
+        protocol.registerClientbound(ClientboundPackets26_3.MOVE_ENTITY_POS_ROT, this::handleVecDelta);
+        protocol.registerClientbound(ClientboundPackets26_3.ENTITY_POSITION_SYNC, wrapper -> {
+            wrapper.passthrough(Types.VAR_INT); // Entity id
+            final int pathType = wrapper.passthrough(Types.VAR_INT);
+            if (pathType != 1) { // Stepped path
+                return;
+            }
+
+            final int steps = wrapper.passthrough(Types.VAR_INT);
+            for (int i = 0; i < steps; i++) {
+                wrapper.passthrough(Types.DOUBLE); // X
+                wrapper.passthrough(Types.DOUBLE); // Y
+                wrapper.passthrough(Types.DOUBLE); // Z
+                wrapper.passthrough(Types.VAR_INT); // Ticks
+            }
+            wrapper.write(Types.BOOLEAN, false); // Start immediately
         });
 
         protocol.registerClientbound(ClientboundPackets26_3.DEBUG_ENTITY_VALUE, wrapper -> {
@@ -72,6 +98,15 @@ public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPa
                 wrapper.write(Types.VAR_INT, 0); // Stuck countdown
             }
         });
+    }
+
+    private void handleVecDelta(final PacketWrapper wrapper) {
+        wrapper.passthrough(Types.VAR_INT); // Entity ID
+
+        final int flags = wrapper.passthrough(Types.VAR_INT);
+        if ((flags >> 1) != 0) {
+            wrapper.write(Types.BOOLEAN, false); // Start immediately
+        }
     }
 
     @Override
