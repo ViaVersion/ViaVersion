@@ -221,11 +221,6 @@ public class ParticleRewriter<C extends ClientboundPacketType> implements com.vi
             wrapper.passthrough(Types.DOUBLE); // Z
             wrapper.passthrough(Types.FLOAT); // Power
             wrapper.passthrough(Types.INT); // Block count
-            if (wrapper.passthrough(Types.BOOLEAN)) {
-                wrapper.passthrough(Types.DOUBLE); // Knockback X
-                wrapper.passthrough(Types.DOUBLE); // Knockback Y
-                wrapper.passthrough(Types.DOUBLE); // Knockback Z
-            }
 
             if (wrapper.passthrough(Types.BOOLEAN)) {
                 passthroughParticle(wrapper); // Explosion particle

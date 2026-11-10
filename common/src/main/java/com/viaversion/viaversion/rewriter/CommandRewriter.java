@@ -100,7 +100,7 @@ public class CommandRewriter<C extends ClientboundPacketType> {
                 }
 
                 if ((flags & 0x10) != 0) {
-                    wrapper.passthrough(Types.STRING); // Suggestion type
+                    handleSuggestionType(wrapper);
                 }
             }
 
@@ -147,7 +147,7 @@ public class CommandRewriter<C extends ClientboundPacketType> {
                     if (registryDataRewriter.shouldRemoveRegistry(registry)) {
                         // Map removed registry arguments to a plain quotable string
                         removedRegistryArgument = true;
-                        wrapper.write(Types.VAR_INT, mappedArgumentTypeId("brigadier:string"));
+                        wrapper.write(Types.VAR_INT, mappedArgumentTypeId(mappedStringArgumentType()));
                         wrapper.write(Types.VAR_INT, 1);
                     } else {
                         // Keep reading
@@ -163,12 +163,30 @@ public class CommandRewriter<C extends ClientboundPacketType> {
                 }
 
                 if ((flags & 0x10) != 0) {
-                    wrapper.passthrough(Types.STRING); // Suggestion type
+                    handleSuggestionType(wrapper);
                 }
             }
         }
 
         wrapper.passthrough(Types.VAR_INT); // Root node index
+    }
+
+    /**
+     * Reads and writes the custom suggestion type. Can be overridden.
+     *
+     * @param wrapper packet wrapper
+     */
+    protected void handleSuggestionType(final PacketWrapper wrapper) {
+        wrapper.passthrough(Types.STRING); // Suggestion type
+    }
+
+    /**
+     * Returns the mapped string argument type used as a fallback for removed argument types.
+     *
+     * @return mapped string argument type
+     */
+    protected String mappedStringArgumentType() {
+        return "brigadier:string";
     }
 
     public void handleArgument(PacketWrapper wrapper, String argumentType) {

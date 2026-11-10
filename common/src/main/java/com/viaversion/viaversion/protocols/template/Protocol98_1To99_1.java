@@ -80,7 +80,7 @@ final class Protocol98_1To99_1 extends AbstractProtocol<ClientboundPacket26_3, C
         // Only protocol-specific registrations need to be added here.
 
         // Uncomment if an existing type changed serialization format. Mappings for argument type keys can also be defined in mapping files
-        /*new CommandRewriter1_19_4<>(this) {
+        /*final CommandRewriter26_4<ClientboundPacket26_3> commandRewriter = new CommandRewriter26_4<>(this) {
             @Override
             public void handleArgument(final PacketWrapper wrapper, final String argumentType) {
                 if (argumentType.equals("minecraft:abc")) {
@@ -90,7 +90,9 @@ final class Protocol98_1To99_1 extends AbstractProtocol<ClientboundPacket26_3, C
                     super.handleArgument(wrapper, argumentType);
                 }
             }
-        }.registerDeclareCommands1_19(ClientboundPackets26_3.COMMANDS);*/
+        };
+        replaceClientbound(ClientboundPackets26_3.COMMANDS, commandRewriter::handle1_19);
+        replaceClientbound(ClientboundConfigurationPackets26_4.COMMANDS, commandRewriter::handle1_19);*/
     }
 
     @Override

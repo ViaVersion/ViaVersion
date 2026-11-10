@@ -17,6 +17,7 @@
  */
 package com.viaversion.viaversion.protocols.v26_3to26_4.rewriter;
 
+import com.viaversion.viaversion.api.data.entity.TrackedEntity;
 import com.viaversion.viaversion.api.minecraft.entities.EntityType;
 import com.viaversion.viaversion.api.minecraft.entities.EntityTypes26_4;
 import com.viaversion.viaversion.api.minecraft.entitydata.types.EntityDataTypes26_3;
@@ -25,6 +26,7 @@ import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPacket26_3;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPackets26_3;
 import com.viaversion.viaversion.protocols.v26_3to26_4.Protocol26_3To26_4;
+import com.viaversion.viaversion.protocols.v26_3to26_4.storage.HeadYawStorage;
 import com.viaversion.viaversion.rewriter.EntityRewriter;
 
 public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPacket26_3, Protocol26_3To26_4> {
@@ -73,20 +75,41 @@ public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPa
         protocol.registerClientbound(ClientboundPackets26_3.MOVE_ENTITY_POS, this::handleVecDelta);
         protocol.registerClientbound(ClientboundPackets26_3.MOVE_ENTITY_POS_ROT, this::handleVecDelta);
         protocol.registerClientbound(ClientboundPackets26_3.ENTITY_POSITION_SYNC, wrapper -> {
-            wrapper.passthrough(Types.VAR_INT); // Entity id
+            final int entityId = wrapper.passthrough(Types.VAR_INT);
             final int pathType = wrapper.passthrough(Types.VAR_INT);
-            if (pathType != 1) { // Stepped path
-                return;
-            }
-
-            final int steps = wrapper.passthrough(Types.VAR_INT);
-            for (int i = 0; i < steps; i++) {
+            if (pathType == 1) { // Stepped path
+                final int steps = wrapper.passthrough(Types.VAR_INT);
+                for (int i = 0; i < steps; i++) {
+                    wrapper.passthrough(Types.DOUBLE); // X
+                    wrapper.passthrough(Types.DOUBLE); // Y
+                    wrapper.passthrough(Types.DOUBLE); // Z
+                    wrapper.passthrough(Types.VAR_INT); // Ticks
+                }
+                wrapper.write(Types.BOOLEAN, false); // Start immediately
+            } else {
                 wrapper.passthrough(Types.DOUBLE); // X
                 wrapper.passthrough(Types.DOUBLE); // Y
                 wrapper.passthrough(Types.DOUBLE); // Z
-                wrapper.passthrough(Types.VAR_INT); // Ticks
             }
-            wrapper.write(Types.BOOLEAN, false); // Start immediately
+
+            final float yRot = wrapper.passthrough(Types.FLOAT);
+            wrapper.passthrough(Types.FLOAT); // X rot
+
+            // Write the last head rotation sent, fall back to body rotation
+            final TrackedEntity entity = tracker(wrapper.user()).entity(entityId);
+            final HeadYawStorage headYawStorage = entity != null ? entity.get(HeadYawStorage.class) : null;
+            wrapper.write(Types.FLOAT, headYawStorage != null ? headYawStorage.headYaw() * 360F / 256F : yRot); // Y head rot
+        });
+
+        protocol.appendClientbound(ClientboundPackets26_3.ADD_ENTITY, wrapper -> {
+            final int entityId = wrapper.get(Types.VAR_INT, 0);
+            final byte headYaw = wrapper.get(Types.BYTE, 2);
+            storeHeadYaw(wrapper, entityId, headYaw);
+        });
+        protocol.registerClientbound(ClientboundPackets26_3.ROTATE_HEAD, wrapper -> {
+            final int entityId = wrapper.passthrough(Types.VAR_INT);
+            final byte headYaw = wrapper.passthrough(Types.BYTE);
+            storeHeadYaw(wrapper, entityId, headYaw);
         });
 
         protocol.registerClientbound(ClientboundPackets26_3.DEBUG_ENTITY_VALUE, wrapper -> {
@@ -98,6 +121,20 @@ public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPa
                 wrapper.write(Types.VAR_INT, 0); // Stuck countdown
             }
         });
+    }
+
+    private void storeHeadYaw(final PacketWrapper wrapper, final int entityId, final byte headYaw) {
+        final TrackedEntity entity = tracker(wrapper.user()).entity(entityId);
+        if (entity == null) {
+            return;
+        }
+
+        final HeadYawStorage headYawStorage = entity.get(HeadYawStorage.class);
+        if (headYawStorage != null) {
+            headYawStorage.setHeadYaw(headYaw);
+        } else {
+            entity.put(new HeadYawStorage(headYaw));
+        }
     }
 
     private void handleVecDelta(final PacketWrapper wrapper) {

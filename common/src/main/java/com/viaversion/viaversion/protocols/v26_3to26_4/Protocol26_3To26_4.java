@@ -20,8 +20,10 @@ package com.viaversion.viaversion.protocols.v26_3to26_4;
 import com.viaversion.viaversion.api.Via;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.data.MappingData;
+import com.viaversion.viaversion.api.data.entity.EntityTracker;
 import com.viaversion.viaversion.api.minecraft.Holder;
 import com.viaversion.viaversion.api.minecraft.SoundEvent;
+import com.viaversion.viaversion.api.minecraft.Vector3d;
 import com.viaversion.viaversion.api.minecraft.data.StructuredDataKey;
 import com.viaversion.viaversion.api.minecraft.data.version.StructuredDataKeys26_3;
 import com.viaversion.viaversion.api.minecraft.entities.EntityTypes26_4;
@@ -39,6 +41,7 @@ import com.viaversion.viaversion.connection.ProtocolStorablesBase;
 import com.viaversion.viaversion.protocols.base.ClientboundLoginPackets;
 import com.viaversion.viaversion.protocols.base.ServerboundHandshakePackets;
 import com.viaversion.viaversion.protocols.base.ServerboundLoginPackets;
+import com.viaversion.viaversion.protocols.v1_19_3to1_19_4.rewriter.CommandRewriter1_19_4;
 import com.viaversion.viaversion.protocols.v1_21_11to26_1.Protocol1_21_11To26_1;
 import com.viaversion.viaversion.protocols.v1_21_7to1_21_9.packet.ServerboundConfigurationPackets1_21_9;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundConfigurationPackets26_3;
@@ -48,8 +51,12 @@ import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ServerboundPacket2
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ServerboundPackets26_3;
 import com.viaversion.viaversion.protocols.v26_2to26_3.rewriter.RecipeDisplayRewriter26_3;
 import com.viaversion.viaversion.protocols.v26_3to26_4.data.MappingData26_4;
+import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundConfigurationPackets26_4;
+import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPacket26_4;
+import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPackets26_4;
 import com.viaversion.viaversion.protocols.v26_3to26_4.rewriter.BlockItemPacketRewriter26_4;
 import com.viaversion.viaversion.protocols.v26_3to26_4.rewriter.BlockPacketRewriter26_4;
+import com.viaversion.viaversion.protocols.v26_3to26_4.rewriter.CommandRewriter26_4;
 import com.viaversion.viaversion.protocols.v26_3to26_4.rewriter.ComponentRewriter26_4;
 import com.viaversion.viaversion.protocols.v26_3to26_4.rewriter.EntityPacketRewriter26_4;
 import com.viaversion.viaversion.protocols.v26_3to26_4.storage.CompressionOptionsHandler;
@@ -60,11 +67,12 @@ import com.viaversion.viaversion.rewriter.RegistryDataRewriter;
 import com.viaversion.viaversion.rewriter.SoundRewriter;
 import com.viaversion.viaversion.rewriter.TagRewriter;
 import com.viaversion.viaversion.rewriter.text.NBTComponentRewriter;
+import com.viaversion.viaversion.util.Key;
 import io.netty.channel.ChannelPipeline;
 
 import static com.viaversion.viaversion.util.ProtocolUtil.packetTypeMap;
 
-public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket26_3, ClientboundPacket26_3, ServerboundPacket26_3, ServerboundPacket26_3> {
+public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket26_3, ClientboundPacket26_4, ServerboundPacket26_3, ServerboundPacket26_3> {
 
     public static final MappingData26_4 MAPPINGS = new MappingData26_4();
     private static final byte ENCRYPTION_OPTION = 1;
@@ -80,7 +88,7 @@ public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket
     private final SoundRewriter<ClientboundPacket26_3> soundRewriter = new SoundRewriter<>(this);
 
     public Protocol26_3To26_4() {
-        super(ClientboundPacket26_3.class, ClientboundPacket26_3.class, ServerboundPacket26_3.class, ServerboundPacket26_3.class);
+        super(ClientboundPacket26_3.class, ClientboundPacket26_4.class, ServerboundPacket26_3.class, ServerboundPacket26_3.class);
     }
 
     @Override
@@ -92,16 +100,58 @@ public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket
 
         blockRewriter.registerChunksBiomes(ClientboundPackets26_3.CHUNKS_BIOMES);
 
+        final CommandRewriter1_19_4<ClientboundPacket26_3> commandRewriter = new CommandRewriter1_19_4<>(this) {
+            @Override
+            public void handleArgument(final PacketWrapper wrapper, final String argumentType) {
+                switch (argumentType) {
+                    case "minecraft:time" -> {
+                        wrapper.write(Types.BYTE, (byte) 0x01); // Flags with minimum set
+                        wrapper.passthrough(Types.INT); // Minimum
+                    }
+                    case "minecraft:vec2", "minecraft:vec3" -> wrapper.write(Types.BOOLEAN, true); // Auto center
+                    case "minecraft:loot_table", "minecraft:loot_predicate", "minecraft:loot_modifier", "minecraft:context_float_provider",
+                         "minecraft:context_int_provider", "minecraft:slot_source" -> wrapper.write(Types.VAR_INT, 1); // Generic context
+                    default -> super.handleArgument(wrapper, argumentType);
+                }
+            }
+
+            @Override
+            protected void handleSuggestionType(final PacketWrapper wrapper) {
+                // Now a registry entry
+                final String suggestionType = Key.stripMinecraftNamespace(wrapper.read(Types.STRING));
+                final int suggestionTypeId = switch (suggestionType) {
+                    case "available_sounds" -> 1;
+                    case "summonable_entities" -> 2;
+                    case "post_effects" -> 3;
+                    default -> 0; // ask server
+                };
+                wrapper.write(Types.VAR_INT, suggestionTypeId);
+            }
+
+            @Override
+            protected String mappedStringArgumentType() {
+                return "string";
+            }
+        };
+        replaceClientbound(ClientboundPackets26_3.COMMANDS, commandRewriter::handle1_19);
+
         replaceClientbound(ClientboundPackets26_3.EXPLODE, wrapper -> {
             wrapper.passthrough(Types.DOUBLE); // X
             wrapper.passthrough(Types.DOUBLE); // Y
             wrapper.passthrough(Types.DOUBLE); // Z
             wrapper.passthrough(Types.FLOAT); // Power
             wrapper.passthrough(Types.INT); // Block count
-            if (wrapper.passthrough(Types.BOOLEAN)) {
-                wrapper.passthrough(Types.DOUBLE); // Knockback X
-                wrapper.passthrough(Types.DOUBLE); // Knockback Y
-                wrapper.passthrough(Types.DOUBLE); // Knockback Z
+
+            // Knockback is now sent separately
+            if (wrapper.read(Types.BOOLEAN)) {
+                final Vector3d knockback = wrapper.read(Types.VECTOR3D);
+                final EntityTracker tracker = entityRewriter.tracker(wrapper.user());
+                if (tracker.hasClientEntityId()) {
+                    final PacketWrapper addEntityMotion = wrapper.create(ClientboundPackets26_4.ADD_ENTITY_MOTION);
+                    addEntityMotion.write(Types.VAR_INT, tracker.clientEntityId());
+                    addEntityMotion.write(Types.LOW_PRECISION_VECTOR, knockback);
+                    addEntityMotion.send(Protocol26_3To26_4.class);
+                }
             }
 
             wrapper.write(Types.BOOLEAN, true); // Explosion particle is now optional
@@ -321,10 +371,10 @@ public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket
     }
 
     @Override
-    protected PacketTypesProvider<ClientboundPacket26_3, ClientboundPacket26_3, ServerboundPacket26_3, ServerboundPacket26_3> createPacketTypesProvider() {
+    protected PacketTypesProvider<ClientboundPacket26_3, ClientboundPacket26_4, ServerboundPacket26_3, ServerboundPacket26_3> createPacketTypesProvider() {
         return new SimplePacketTypesProvider<>(
             packetTypeMap(unmappedClientboundPacketType, ClientboundPackets26_3.class, ClientboundConfigurationPackets26_3.class),
-            packetTypeMap(mappedClientboundPacketType, ClientboundPackets26_3.class, ClientboundConfigurationPackets26_3.class),
+            packetTypeMap(mappedClientboundPacketType, ClientboundPackets26_4.class, ClientboundConfigurationPackets26_4.class),
             packetTypeMap(mappedServerboundPacketType, ServerboundPackets26_3.class, ServerboundConfigurationPackets1_21_9.class),
             packetTypeMap(unmappedServerboundPacketType, ServerboundPackets26_3.class, ServerboundConfigurationPackets1_21_9.class)
         );
