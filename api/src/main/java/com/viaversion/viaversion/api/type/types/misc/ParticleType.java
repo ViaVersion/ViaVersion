@@ -159,6 +159,9 @@ public class ParticleType extends DynamicType<Particle> {
         public static final DataReader<Particle> POWER = (buf, particle) -> {
             particle.add(Types.FLOAT, Types.FLOAT.readPrimitive(buf));
         };
+        public static final DataReader<Particle> FLOAT = (buf, particle) -> {
+            particle.add(Types.FLOAT, Types.FLOAT.readPrimitive(buf));
+        };
         public static final DataReader<Particle> SPELL = (buf, particle) -> {
             particle.add(Types.INT, Types.INT.readPrimitive(buf)); // Color
             particle.add(Types.FLOAT, Types.FLOAT.readPrimitive(buf)); // Power
@@ -274,12 +277,18 @@ public class ParticleType extends DynamicType<Particle> {
                 .reader("flash", Readers.COLOR);
         }
 
-        public static void fill26_2(final Protocol<?, ?, ?, ?> protocol) {
-            fill1_21_9(protocol)
+        public static DataFiller fill26_2(final Protocol<?, ?, ?, ?> protocol) {
+            return fill1_21_9(protocol)
                 .reader("geyser", Readers.GEYSER)
                 .reader("geyser_base", Readers.GEYSER_BASE)
                 .reader("geyser_poof", Readers.GEYSER_BASE)
                 .reader("geyser_plume", Readers.GEYSER);
+        }
+
+        public static void fill26_4(final Protocol<?, ?, ?, ?> protocol) {
+            fill26_2(protocol)
+                .reader("current_down", Readers.FLOAT) // Radius
+                .reader("bubble_column_up", Readers.FLOAT); // Pop chance
         }
     }
 }

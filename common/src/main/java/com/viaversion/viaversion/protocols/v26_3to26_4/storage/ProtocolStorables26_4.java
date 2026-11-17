@@ -18,14 +18,41 @@
 package com.viaversion.viaversion.protocols.v26_3to26_4.storage;
 
 import com.viaversion.viaversion.connection.ProtocolStorablesBase;
+import com.viaversion.viaversion.protocols.v26_3to26_4.crypto.SessionKeys26_4;
+import java.security.KeyPair;
+import java.security.PublicKey;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 public final class ProtocolStorables26_4 extends ProtocolStorablesBase {
 
+    private String username;
+    private KeyExchange keyExchange;
+    private SessionKeys26_4 sessionKeys;
     private byte[] pendingEncryptedSecretKey;
     private byte[] pendingEncryptedChallenge;
 
-    public void setPendingEncryptionKey(final byte[] encryptedSecretKey, final byte[] encryptedChallenge) {
+    public @Nullable String username() {
+        return username;
+    }
+
+    public void setUsername(final String username) {
+        this.username = username;
+    }
+
+    public @Nullable KeyExchange keyExchange() {
+        return keyExchange;
+    }
+
+    public void setKeyExchange(final KeyExchange keyExchange) {
+        this.keyExchange = keyExchange;
+    }
+
+    public @Nullable SessionKeys26_4 sessionKeys() {
+        return sessionKeys;
+    }
+
+    public void setPendingEncryptionKey(final SessionKeys26_4 sessionKeys, final byte[] encryptedSecretKey, final byte[] encryptedChallenge) {
+        this.sessionKeys = sessionKeys;
         this.pendingEncryptedSecretKey = encryptedSecretKey;
         this.pendingEncryptedChallenge = encryptedChallenge;
     }
@@ -43,7 +70,22 @@ public final class ProtocolStorables26_4 extends ProtocolStorablesBase {
     }
 
     public void clearPendingEncryptionKey() {
+        this.keyExchange = null;
+        this.sessionKeys = null;
         this.pendingEncryptedSecretKey = null;
         this.pendingEncryptedChallenge = null;
+    }
+
+    /**
+     * Key exchange done with the client.
+     *
+     * @param keyPair            own key pair sent to the client
+     * @param salt               salt sent to the client
+     * @param shouldAuthenticate whether authentication was requested
+     * @param serverId           server id of the server's request
+     * @param serverKey          public key of the server's request
+     * @param challenge          challenge of the server's request
+     */
+    public record KeyExchange(KeyPair keyPair, long salt, boolean shouldAuthenticate, String serverId, PublicKey serverKey, byte[] challenge) {
     }
 }

@@ -24,6 +24,7 @@ import com.viaversion.viaversion.api.data.MappingDataLoader;
 public final class MappingData26_4 extends MappingDataBase {
 
     private CompoundTag blockSoundSetRegistry;
+    private CompoundTag dispenseBehaviorRegistry;
 
     public MappingData26_4() {
         super("26.3", "26.4");
@@ -32,9 +33,14 @@ public final class MappingData26_4 extends MappingDataBase {
     @Override
     protected void loadExtras(final CompoundTag data) {
         blockSoundSetRegistry = MappingDataLoader.INSTANCE.loadNBTFromFile("block-sound-set-registry-26.4.nbt");
+        dispenseBehaviorRegistry = MappingDataLoader.INSTANCE.loadNBTFromFile("dispense-behavior-registry-26.4.nbt");
     }
 
     public CompoundTag blockSoundSetRegistry() {
         return blockSoundSetRegistry;
+    }
+
+    public CompoundTag dispenseBehaviorRegistry() {
+        return dispenseBehaviorRegistry;
     }
 }

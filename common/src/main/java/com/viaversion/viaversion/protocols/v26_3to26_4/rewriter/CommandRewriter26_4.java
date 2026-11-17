@@ -46,7 +46,6 @@ public class CommandRewriter26_4<C extends ClientboundPacketType> extends Comman
             if ((flags & 0x01) != 0) wrapper.passthrough(Types.LONG); // Min Value
             if ((flags & 0x02) != 0) wrapper.passthrough(Types.LONG); // Max Value
         });
-        this.parserHandlers.put("minecraft:string", wrapper -> wrapper.passthrough(Types.VAR_INT)); // String type
         this.parserHandlers.put("minecraft:pattern", wrapper -> {
             wrapper.passthrough(Types.STRING); // Pattern
             wrapper.passthrough(Types.TRUSTED_OPTIONAL_TAG); // Error message
@@ -73,7 +72,7 @@ public class CommandRewriter26_4<C extends ClientboundPacketType> extends Comman
     }
 
     @Override
-    protected String mappedStringArgumentType() {
-        return "string";
+    protected void writeQuotableStringArgument(final PacketWrapper wrapper) {
+        wrapper.write(Types.VAR_INT, mappedArgumentTypeId("quoted_string"));
     }
 }

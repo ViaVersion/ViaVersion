@@ -137,7 +137,7 @@ public class CommandRewriter<C extends ClientboundPacketType> {
                     continue;
                 }
 
-                String newArgumentType = handleArgumentType(argumentType);
+                String newArgumentType = handleArgumentType(wrapper, argumentType);
                 Preconditions.checkNotNull(newArgumentType, "No mapping for argument type %s", argumentType);
 
                 boolean removedRegistryArgument = false;
@@ -147,8 +147,7 @@ public class CommandRewriter<C extends ClientboundPacketType> {
                     if (registryDataRewriter.shouldRemoveRegistry(registry)) {
                         // Map removed registry arguments to a plain quotable string
                         removedRegistryArgument = true;
-                        wrapper.write(Types.VAR_INT, mappedArgumentTypeId(mappedStringArgumentType()));
-                        wrapper.write(Types.VAR_INT, 1);
+                        writeQuotableStringArgument(wrapper);
                     } else {
                         // Keep reading
                         wrapper.write(Types.STRING, registry);
@@ -181,12 +180,13 @@ public class CommandRewriter<C extends ClientboundPacketType> {
     }
 
     /**
-     * Returns the mapped string argument type used as a fallback for removed argument types.
+     * Writes the mapped argument type id and properties of a quotable string argument, used as a fallback for removed argument types.
      *
-     * @return mapped string argument type
+     * @param wrapper packet wrapper
      */
-    protected String mappedStringArgumentType() {
-        return "brigadier:string";
+    protected void writeQuotableStringArgument(final PacketWrapper wrapper) {
+        wrapper.write(Types.VAR_INT, mappedArgumentTypeId("brigadier:string"));
+        wrapper.write(Types.VAR_INT, 1); // Quotable phrase
     }
 
     public void handleArgument(PacketWrapper wrapper, String argumentType) {
@@ -207,6 +207,18 @@ public class CommandRewriter<C extends ClientboundPacketType> {
             return protocol.getMappingData().getArgumentTypeMappings().mappedIdentifier(argumentType);
         }
         return argumentType;
+    }
+
+    /**
+     * Can be overridden if the mapped argument type depends on the argument's properties, which can be read from the wrapper.
+     * Properties consumed here are not passed to {@link #handleArgument(PacketWrapper, String)} anymore.
+     *
+     * @param wrapper      packet wrapper, positioned at the argument's properties
+     * @param argumentType argument type
+     * @return mapped argument type
+     */
+    protected String handleArgumentType(final PacketWrapper wrapper, final String argumentType) {
+        return handleArgumentType(argumentType);
     }
 
     protected @Nullable String argumentType(final int argumentTypeId) {
