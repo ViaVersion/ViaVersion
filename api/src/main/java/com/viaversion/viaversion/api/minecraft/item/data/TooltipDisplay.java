@@ -34,29 +34,26 @@ import io.netty.buffer.ByteBuf;
 import it.unimi.dsi.fastutil.ints.IntLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSortedSet;
 
-public record TooltipDisplay(boolean hideTooltip,
+public record TooltipDisplay(boolean splitLines, boolean hideTooltip,
                              IntSortedSet hiddenComponents) implements Rewritable { // Keeping the ids raw makes this less annoying to deal with...
 
-    public static final Type<TooltipDisplay> TYPE = new Type<>(TooltipDisplay.class) {
+    public TooltipDisplay(final boolean hideTooltip, final IntSortedSet hiddenComponents) {
+        this(true, hideTooltip, hiddenComponents);
+    }
+
+    public static final Type<TooltipDisplay> TYPE1_21_5 = new Type<>(TooltipDisplay.class) {
 
         @Override
         public TooltipDisplay read(final ByteBuf buffer) {
             final boolean hideTooltip = buffer.readBoolean();
-            final IntSortedSet hiddenComponents = new IntLinkedOpenHashSet();
-            final int size = Limit.max(Types.VAR_INT.readPrimitive(buffer), 256);
-            for (int i = 0; i < size; i++) {
-                hiddenComponents.add(Types.VAR_INT.readPrimitive(buffer));
-            }
+            final IntSortedSet hiddenComponents = readHiddenComponents(buffer);
             return new TooltipDisplay(hideTooltip, hiddenComponents);
         }
 
         @Override
         public void write(final ByteBuf buffer, final TooltipDisplay value) {
             buffer.writeBoolean(value.hideTooltip());
-            Types.VAR_INT.writePrimitive(buffer, value.hiddenComponents().size());
-            for (int hiddenComponent : value.hiddenComponents()) {
-                Types.VAR_INT.writePrimitive(buffer, hiddenComponent);
-            }
+            writeHiddenComponents(buffer, value.hiddenComponents());
         }
 
         @Override
@@ -67,6 +64,48 @@ public record TooltipDisplay(boolean hideTooltip,
                 .writeOptional("hidden_components", Types.IDENTIFIER_ARRAY, hiddenComponents, new Key[0]));
         }
     };
+    public static final Type<TooltipDisplay> TYPE26_4 = new Type<>(TooltipDisplay.class) {
+
+        @Override
+        public TooltipDisplay read(final ByteBuf buffer) {
+            final boolean splitLines = buffer.readBoolean();
+            final boolean hideTooltip = buffer.readBoolean();
+            final IntSortedSet hiddenComponents = readHiddenComponents(buffer);
+            return new TooltipDisplay(splitLines, hideTooltip, hiddenComponents);
+        }
+
+        @Override
+        public void write(final ByteBuf buffer, final TooltipDisplay value) {
+            buffer.writeBoolean(value.splitLines());
+            buffer.writeBoolean(value.hideTooltip());
+            writeHiddenComponents(buffer, value.hiddenComponents());
+        }
+
+        @Override
+        public void write(final Ops ops, final TooltipDisplay value) {
+            final Key[] hiddenComponents = value.hiddenComponents.intStream().mapToObj(id -> ops.context().registryAccess().dataComponentType(id)).toArray(Key[]::new);
+            ops.writeMap(map -> map
+                .writeOptional("split_lines", Types.BOOLEAN, value.splitLines, true)
+                .writeOptional("hide_tooltip", Types.BOOLEAN, value.hideTooltip, false)
+                .writeOptional("hidden_components", Types.IDENTIFIER_ARRAY, hiddenComponents, new Key[0]));
+        }
+    };
+
+    private static IntSortedSet readHiddenComponents(final ByteBuf buffer) {
+        final IntSortedSet hiddenComponents = new IntLinkedOpenHashSet();
+        final int size = Limit.max(Types.VAR_INT.readPrimitive(buffer), 256);
+        for (int i = 0; i < size; i++) {
+            hiddenComponents.add(Types.VAR_INT.readPrimitive(buffer));
+        }
+        return hiddenComponents;
+    }
+
+    private static void writeHiddenComponents(final ByteBuf buffer, final IntSortedSet hiddenComponents) {
+        Types.VAR_INT.writePrimitive(buffer, hiddenComponents.size());
+        for (final int hiddenComponent : hiddenComponents) {
+            Types.VAR_INT.writePrimitive(buffer, hiddenComponent);
+        }
+    }
 
     @Override
     public TooltipDisplay rewrite(final UserConnection connection, final Protocol<?, ?, ?, ?> protocol, final boolean clientbound) {
@@ -81,6 +120,6 @@ public record TooltipDisplay(boolean hideTooltip,
                 newHiddenComponents.add(mappedId);
             }
         }
-        return new TooltipDisplay(hideTooltip, newHiddenComponents);
+        return new TooltipDisplay(splitLines, hideTooltip, newHiddenComponents);
     }
 }

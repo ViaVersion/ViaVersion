@@ -25,15 +25,18 @@ import com.viaversion.viaversion.api.minecraft.data.StructuredDataContainer;
 import com.viaversion.viaversion.api.minecraft.data.StructuredDataKey;
 import com.viaversion.viaversion.api.minecraft.item.Item;
 import com.viaversion.viaversion.api.minecraft.item.data.Equippable;
+import com.viaversion.viaversion.api.minecraft.item.data.TooltipDisplay;
 import com.viaversion.viaversion.api.minecraft.item.data.consumable.Consumable1_21_2;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPacket26_3;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ServerboundPacket26_3;
 import com.viaversion.viaversion.protocols.v26_3to26_4.Protocol26_3To26_4;
 import com.viaversion.viaversion.rewriter.StructuredItemRewriter;
+import it.unimi.dsi.fastutil.ints.IntSortedSets;
 
 public final class BlockItemPacketRewriter26_4 extends StructuredItemRewriter<ClientboundPacket26_3, ServerboundPacket26_3, Protocol26_3To26_4> {
 
     private static final Holder<SoundEvent> EMPTY_SOUND = Holder.of(new SoundEvent("minecraft:intentionally_empty", null));
+    private static final TooltipDisplay UNSPLIT_TOOLTIP_DISPLAY = new TooltipDisplay(false, false, IntSortedSets.EMPTY_SET);
 
     public BlockItemPacketRewriter26_4(final Protocol26_3To26_4 protocol) {
         super(protocol);
@@ -52,11 +55,23 @@ public final class BlockItemPacketRewriter26_4 extends StructuredItemRewriter<Cl
     @Override
     protected void handleItemDataComponentsToClient(final UserConnection connection, final Item item, final StructuredDataContainer container) {
         upgradeData(container);
+
+        // Don't wrap lines
+        final TooltipDisplay tooltipDisplay = container.get(StructuredDataKey.TOOLTIP_DISPLAY26_4);
+        if (!container.has(StructuredDataKey.TOOLTIP_DISPLAY26_4)) {
+            container.set(StructuredDataKey.TOOLTIP_DISPLAY26_4, UNSPLIT_TOOLTIP_DISPLAY);
+        } else if (tooltipDisplay != null) {
+            container.set(StructuredDataKey.TOOLTIP_DISPLAY26_4, new TooltipDisplay(false, tooltipDisplay.hideTooltip(), tooltipDisplay.hiddenComponents()));
+        }
+
         super.handleItemDataComponentsToClient(connection, item, container);
     }
 
     @Override
     protected void handleItemDataComponentsToServer(final UserConnection connection, final Item item, final StructuredDataContainer container) {
+        if (UNSPLIT_TOOLTIP_DISPLAY.equals(container.get(StructuredDataKey.TOOLTIP_DISPLAY26_4))) {
+            container.remove(StructuredDataKey.TOOLTIP_DISPLAY26_4);
+        }
         downgradeData(container);
         super.handleItemDataComponentsToServer(connection, item, container);
     }
@@ -64,9 +79,11 @@ public final class BlockItemPacketRewriter26_4 extends StructuredItemRewriter<Cl
     public static void upgradeData(final StructuredDataContainer container) {
         container.replaceKey(StructuredDataKey.CONSUMABLE26_3, StructuredDataKey.CONSUMABLE26_4);
         container.replaceKey(StructuredDataKey.EQUIPPABLE1_21_6, StructuredDataKey.EQUIPPABLE26_4);
+        container.replaceKey(StructuredDataKey.TOOLTIP_DISPLAY1_21_5, StructuredDataKey.TOOLTIP_DISPLAY26_4);
     }
 
     public static void downgradeData(final StructuredDataContainer container) {
+        container.replaceKey(StructuredDataKey.TOOLTIP_DISPLAY26_4, StructuredDataKey.TOOLTIP_DISPLAY1_21_5);
         container.replace(StructuredDataKey.CONSUMABLE26_4, StructuredDataKey.CONSUMABLE26_3, consumable -> {
             if (consumable.sound() != null) {
                 return consumable;

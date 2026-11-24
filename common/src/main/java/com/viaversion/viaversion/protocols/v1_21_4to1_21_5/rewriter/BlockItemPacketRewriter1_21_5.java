@@ -93,7 +93,7 @@ public final class BlockItemPacketRewriter1_21_5 extends StructuredItemRewriter<
         StructuredDataKey.WRITTEN_BOOK_CONTENT
     );
     public static final List<StructuredDataKey<?>> NEW_DATA_TO_REMOVE = List.of(
-        StructuredDataKey.TOOLTIP_DISPLAY, StructuredDataKey.POTION_DURATION_SCALE, StructuredDataKey.WEAPON,
+        StructuredDataKey.TOOLTIP_DISPLAY1_21_5, StructuredDataKey.POTION_DURATION_SCALE, StructuredDataKey.WEAPON,
         StructuredDataKey.VILLAGER_VARIANT, StructuredDataKey.WOLF_VARIANT, StructuredDataKey.WOLF_COLLAR,
         StructuredDataKey.FOX_VARIANT, StructuredDataKey.SALMON_SIZE, StructuredDataKey.PARROT_VARIANT,
         StructuredDataKey.TROPICAL_FISH_PATTERN, StructuredDataKey.TROPICAL_FISH_BASE_COLOR, StructuredDataKey.TROPICAL_FISH_PATTERN_COLOR,
@@ -421,8 +421,8 @@ public final class BlockItemPacketRewriter1_21_5 extends StructuredItemRewriter<
             hiddenComponents.add(jukeboxPlayable.id());
         }
 
-        if ((hideTooltip || !hiddenComponents.isEmpty()) && !dataContainer.has(StructuredDataKey.TOOLTIP_DISPLAY)) {
-            dataContainer.set(StructuredDataKey.TOOLTIP_DISPLAY, new TooltipDisplay(hideTooltip, hiddenComponents));
+        if ((hideTooltip || !hiddenComponents.isEmpty()) && !dataContainer.has(StructuredDataKey.TOOLTIP_DISPLAY1_21_5)) {
+            dataContainer.set(StructuredDataKey.TOOLTIP_DISPLAY1_21_5, new TooltipDisplay(hideTooltip, hiddenComponents));
         }
 
         updateBucketVariant(dataContainer);
@@ -473,7 +473,7 @@ public final class BlockItemPacketRewriter1_21_5 extends StructuredItemRewriter<
         dataContainer.replaceKey(StructuredDataKey.CONSUMABLE1_21_5, StructuredDataKey.CONSUMABLE1_21_2);
         dataContainer.replace(StructuredDataKey.INSTRUMENT1_21_5, StructuredDataKey.INSTRUMENT1_21_2, instrument -> instrument.hasHolder() ? instrument.holder() : null);
 
-        final TooltipDisplay tooltipDisplay = dataContainer.get(StructuredDataKey.TOOLTIP_DISPLAY);
+        final TooltipDisplay tooltipDisplay = dataContainer.get(StructuredDataKey.TOOLTIP_DISPLAY1_21_5);
         if (tooltipDisplay != null) {
             if (tooltipDisplay.hideTooltip()) {
                 dataContainer.set(StructuredDataKey.HIDE_TOOLTIP);
