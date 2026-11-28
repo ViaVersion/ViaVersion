@@ -137,16 +137,18 @@ public abstract class PacketHandlers implements PacketHandler {
      * @param handler packet handler
      */
     public void handlerSoftFail(PacketHandler handler) {
-        packetHandlers.add(h -> {
-            try {
-                handler.handle(h);
-            } catch (Exception e) {
-                if (Via.getConfig().logOtherConversionWarnings()) {
-                    Via.getPlatform().getLogger().log(Level.WARNING, "Failed to handle packet", e);
-                }
-                h.cancel();
+        packetHandlers.add(w -> softFailing(w, handler));
+    }
+
+    public static void softFailing(final PacketWrapper wrapper, final PacketHandler handler) {
+        try {
+            handler.handle(wrapper);
+        } catch (Exception e) {
+            if (Via.getConfig().logOtherConversionWarnings()) {
+                Via.getPlatform().getLogger().log(Level.WARNING, "Failed to handle packet", e);
             }
-        });
+            wrapper.cancel();
+        }
     }
 
     /**

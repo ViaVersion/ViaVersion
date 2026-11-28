@@ -17,12 +17,12 @@
  */
 package com.viaversion.viaversion.protocols.v1_16_4to1_17.rewriter;
 
-import com.google.gson.JsonObject;
 import com.viaversion.viaversion.api.protocol.Protocol;
 import com.viaversion.viaversion.protocols.v1_16_1to1_16_2.packet.ClientboundPackets1_16_2;
 import com.viaversion.viaversion.rewriter.text.JsonNBTComponentRewriter;
 import java.util.HashMap;
 import java.util.Map;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 public final class ComponentRewriter1_17 extends JsonNBTComponentRewriter<ClientboundPackets1_16_2> {
 
@@ -43,10 +43,7 @@ public final class ComponentRewriter1_17 extends JsonNBTComponentRewriter<Client
     }
 
     @Override
-    protected void handleTranslate(final JsonObject object, final String translate) {
-        String mappedTranslation = mappings.get(translate);
-        if (mappedTranslation != null) {
-            object.addProperty("translate", mappedTranslation);
-        }
+    protected @Nullable String mappedTranslationKey(final String translationKey) {
+        return mappings.get(translationKey);
     }
 }

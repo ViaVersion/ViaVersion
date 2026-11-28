@@ -26,7 +26,6 @@ import com.viaversion.viaversion.api.minecraft.Quaternion;
 import com.viaversion.viaversion.api.minecraft.entities.EntityType;
 import com.viaversion.viaversion.api.minecraft.entities.EntityTypes1_19_4;
 import com.viaversion.viaversion.api.minecraft.entitydata.EntityData;
-import com.viaversion.viaversion.api.protocol.remapper.PacketHandlers;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.api.type.types.version.Types1_19_4;
 import com.viaversion.viaversion.api.type.types.version.Types1_20;
@@ -48,91 +47,71 @@ public final class EntityPacketRewriter1_20 extends EntityRewriter<ClientboundPa
     public void registerPackets() {
         registerSetEntityData(ClientboundPackets1_19_4.SET_ENTITY_DATA, Types1_19_4.ENTITY_DATA_LIST, Types1_20.ENTITY_DATA_LIST);
 
-        protocol.registerClientbound(ClientboundPackets1_19_4.LOGIN, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.INT); // Entity id
-                map(Types.BOOLEAN); // Hardcore
-                map(Types.BYTE); // Gamemode
-                map(Types.BYTE); // Previous Gamemode
-                map(Types.STRING_ARRAY); // World List
-                map(Types.NAMED_COMPOUND_TAG); // Dimension registry
-                map(Types.STRING); // Dimension key
-                map(Types.STRING); // World
-                map(Types.LONG); // Seed
-                map(Types.VAR_INT); // Max players
-                map(Types.VAR_INT); // Chunk radius
-                map(Types.VAR_INT); // Simulation distance
-                map(Types.BOOLEAN); // Reduced debug info
-                map(Types.BOOLEAN); // Show death screen
-                map(Types.BOOLEAN); // Debug
-                map(Types.BOOLEAN); // Flat
-                map(Types.OPTIONAL_GLOBAL_POSITION); // Last death location
-                create(Types.VAR_INT, 0); // Portal cooldown
+        registerLogin1_19(ClientboundPackets1_19_4.LOGIN);
+        protocol.appendClientbound(ClientboundPackets1_19_4.LOGIN, wrapper -> {
+            wrapper.passthrough(Types.LONG); // Seed
+            wrapper.passthrough(Types.VAR_INT); // Max players
+            wrapper.passthrough(Types.VAR_INT); // Chunk radius
+            wrapper.passthrough(Types.VAR_INT); // Simulation distance
+            wrapper.passthrough(Types.BOOLEAN); // Reduced debug info
+            wrapper.passthrough(Types.BOOLEAN); // Show death screen
+            wrapper.passthrough(Types.BOOLEAN); // Debug
+            wrapper.passthrough(Types.BOOLEAN); // Flat
+            wrapper.passthrough(Types.OPTIONAL_GLOBAL_POSITION); // Last death location
+            wrapper.write(Types.VAR_INT, 0); // Portal cooldown
 
-                handler(dimensionDataHandler()); // Caches dimensions to access data like height later
-                handler(biomeSizeTracker()); // Tracks the amount of biomes sent for chunk data
-                handler(worldDataTrackerHandlerByKey()); // Tracks world height and name for chunk data and entity (un)tracking
-                handler(wrapper -> {
-                    final CompoundTag registry = wrapper.get(Types.NAMED_COMPOUND_TAG, 0);
-                    final ListTag<CompoundTag> damageTypes = TagUtil.getRegistryEntries(registry, "damage_type");
-                    int highestId = -1;
-                    boolean hasOutsideBorder = false;
-                    boolean hasGenericKill = false;
-                    for (final CompoundTag damageType : damageTypes) {
-                        final int id = damageType.getInt("id");
-                        highestId = Math.max(highestId, id);
-                        final String name = Key.namespaced(damageType.getString("name"));
-                        if (name.equals("minecraft:outside_border")) {
-                            hasOutsideBorder = true;
-                        } else if (name.equals("minecraft:generic_kill")) {
-                            hasGenericKill = true;
-                        }
-                    }
+            final CompoundTag registry = wrapper.get(Types.NAMED_COMPOUND_TAG, 0);
+            final ListTag<CompoundTag> damageTypes = TagUtil.getRegistryEntries(registry, "damage_type");
+            int highestId = -1;
+            boolean hasOutsideBorder = false;
+            boolean hasGenericKill = false;
+            for (final CompoundTag damageType : damageTypes) {
+                final int id = damageType.getInt("id");
+                highestId = Math.max(highestId, id);
+                final String name = Key.namespaced(damageType.getString("name"));
+                if (name.equals("minecraft:outside_border")) {
+                    hasOutsideBorder = true;
+                } else if (name.equals("minecraft:generic_kill")) {
+                    hasGenericKill = true;
+                }
+            }
 
-                    // AaaaAAAaa
-                    if (!hasOutsideBorder) {
-                        final CompoundTag outsideBorderReason = new CompoundTag();
-                        final CompoundTag outsideBorderElement = new CompoundTag();
-                        outsideBorderElement.put("scaling", new StringTag("always"));
-                        outsideBorderElement.put("exhaustion", new FloatTag(0F));
-                        outsideBorderElement.put("message_id", new StringTag("badRespawnPoint"));
-                        outsideBorderReason.put("id", new IntTag(highestId + 1));
-                        outsideBorderReason.put("name", new StringTag("minecraft:outside_border"));
-                        outsideBorderReason.put("element", outsideBorderElement);
-                        damageTypes.add(outsideBorderReason);
-                    }
+            // AaaaAAAaa
+            if (!hasOutsideBorder) {
+                final CompoundTag outsideBorderReason = new CompoundTag();
+                final CompoundTag outsideBorderElement = new CompoundTag();
+                outsideBorderElement.put("scaling", new StringTag("always"));
+                outsideBorderElement.put("exhaustion", new FloatTag(0F));
+                outsideBorderElement.put("message_id", new StringTag("badRespawnPoint"));
+                outsideBorderReason.put("id", new IntTag(highestId + 1));
+                outsideBorderReason.put("name", new StringTag("minecraft:outside_border"));
+                outsideBorderReason.put("element", outsideBorderElement);
+                damageTypes.add(outsideBorderReason);
+            }
 
-                    if (!hasGenericKill) {
-                        final CompoundTag genericKillReason = new CompoundTag();
-                        final CompoundTag genericKillElement = new CompoundTag();
-                        genericKillElement.put("scaling", new StringTag("always"));
-                        genericKillElement.put("exhaustion", new FloatTag(0F));
-                        genericKillElement.put("message_id", new StringTag("badRespawnPoint"));
-                        genericKillReason.put("id", new IntTag(highestId + 2));
-                        genericKillReason.put("name", new StringTag("minecraft:generic_kill"));
-                        genericKillReason.put("element", genericKillElement);
-                        damageTypes.add(genericKillReason);
-                    }
-                });
+            if (!hasGenericKill) {
+                final CompoundTag genericKillReason = new CompoundTag();
+                final CompoundTag genericKillElement = new CompoundTag();
+                genericKillElement.put("scaling", new StringTag("always"));
+                genericKillElement.put("exhaustion", new FloatTag(0F));
+                genericKillElement.put("message_id", new StringTag("badRespawnPoint"));
+                genericKillReason.put("id", new IntTag(highestId + 2));
+                genericKillReason.put("name", new StringTag("minecraft:generic_kill"));
+                genericKillReason.put("element", genericKillElement);
+                damageTypes.add(genericKillReason);
             }
         });
 
-        protocol.registerClientbound(ClientboundPackets1_19_4.RESPAWN, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.STRING); // Dimension
-                map(Types.STRING); // World
-                map(Types.LONG); // Seed
-                map(Types.UNSIGNED_BYTE); // Gamemode
-                map(Types.BYTE); // Previous gamemode
-                map(Types.BOOLEAN); // Debug
-                map(Types.BOOLEAN); // Flat
-                map(Types.BYTE); // Data to keep
-                map(Types.OPTIONAL_GLOBAL_POSITION); // Last death location
-                create(Types.VAR_INT, 0); // Portal cooldown
-                handler(worldDataTrackerHandlerByKey()); // Tracks world height and name for chunk data and entity (un)tracking
-            }
+        registerRespawn1_19(ClientboundPackets1_19_4.RESPAWN);
+        protocol.appendClientbound(ClientboundPackets1_19_4.RESPAWN, wrapper -> {
+            wrapper.passthrough(Types.LONG); // Seed
+            wrapper.passthrough(Types.UNSIGNED_BYTE); // Gamemode
+            wrapper.passthrough(Types.BYTE); // Previous gamemode
+            wrapper.passthrough(Types.BOOLEAN); // Debug
+            wrapper.passthrough(Types.BOOLEAN); // Flat
+            wrapper.passthrough(Types.BYTE); // Data to keep
+            wrapper.passthrough(Types.OPTIONAL_GLOBAL_POSITION); // Last death location
+            wrapper.write(Types.VAR_INT, 0); // Portal cooldown
         });
     }
 

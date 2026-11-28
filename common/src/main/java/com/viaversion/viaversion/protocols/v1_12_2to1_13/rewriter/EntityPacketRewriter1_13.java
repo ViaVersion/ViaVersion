@@ -44,87 +44,41 @@ public class EntityPacketRewriter1_13 extends EntityRewriter<ClientboundPackets1
 
     @Override
     protected void registerPackets() {
-        protocol.registerClientbound(ClientboundPackets1_12_1.ADD_ENTITY, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.VAR_INT); // 0 - Entity id
-                map(Types.UUID); // 1 - UUID
-                map(Types.BYTE); // 2 - Type
-                map(Types.DOUBLE); // 3 - X
-                map(Types.DOUBLE); // 4 - Y
-                map(Types.DOUBLE); // 5 - Z
-                map(Types.BYTE); // 6 - Pitch
-                map(Types.BYTE); // 7 - Yaw
-                map(Types.INT); // 8 - Data
+        registerLegacyAddEntity(ClientboundPackets1_12_1.ADD_ENTITY);
+        protocol.appendClientbound(ClientboundPackets1_12_1.ADD_ENTITY, wrapper -> {
+            int entityId = wrapper.get(Types.VAR_INT, 0);
+            byte type = wrapper.get(Types.BYTE, 0);
+            int data = wrapper.get(Types.INT, 0);
+            EntityTypes1_13.EntityType entType = EntityTypes1_13.ObjectType.getEntityType(type, data);
+            if (entType == null) return;
 
-                // Track Entity
-                handler(wrapper -> {
-                    int entityId = wrapper.get(Types.VAR_INT, 0);
-                    byte type = wrapper.get(Types.BYTE, 0);
-                    int data = wrapper.get(Types.INT, 0);
-                    EntityTypes1_13.EntityType entType = EntityTypes1_13.ObjectType.getEntityType(type, data);
-                    if (entType == null) return;
+            // Register Type ID
+            wrapper.user().getEntityTracker(protocol).addEntity(entityId, entType);
 
-                    // Register Type ID
-                    wrapper.user().getEntityTracker(protocol).addEntity(entityId, entType);
+            if (entType.is(EntityTypes1_13.EntityType.FALLING_BLOCK)) {
+                int oldId = wrapper.get(Types.INT, 0);
+                int combined = (((oldId & 4095) << 4) | (oldId >> 12 & 15));
+                wrapper.set(Types.INT, 0, WorldPacketRewriter1_13.toNewId(combined));
+            }
 
-                    if (entType.is(EntityTypes1_13.EntityType.FALLING_BLOCK)) {
-                        int oldId = wrapper.get(Types.INT, 0);
-                        int combined = (((oldId & 4095) << 4) | (oldId >> 12 & 15));
-                        wrapper.set(Types.INT, 0, WorldPacketRewriter1_13.toNewId(combined));
-                    }
+            // Fix ItemFrame hitbox
+            if (entType.is(EntityTypes1_13.EntityType.ITEM_FRAME)) {
+                switch (data) {
+                    case 0 -> data = 3; // South
+                    case 1 -> data = 4; // West
+                    // North is the same
+                    case 3 -> data = 5; // East
+                }
 
-                    // Fix ItemFrame hitbox
-                    if (entType.is(EntityTypes1_13.EntityType.ITEM_FRAME)) {
-                        switch (data) {
-                            case 0 -> data = 3; // South
-                            case 1 -> data = 4; // West
-                            // North is the same
-                            case 3 -> data = 5; // East
-                        }
-
-                        wrapper.set(Types.INT, 0, data);
-                    }
-                });
+                wrapper.set(Types.INT, 0, data);
             }
         });
 
-        protocol.registerClientbound(ClientboundPackets1_12_1.ADD_MOB, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.VAR_INT); // 0 - Entity ID
-                map(Types.UUID); // 1 - Entity UUID
-                map(Types.VAR_INT); // 2 - Entity Type
-                map(Types.DOUBLE); // 3 - X
-                map(Types.DOUBLE); // 4 - Y
-                map(Types.DOUBLE); // 5 - Z
-                map(Types.BYTE); // 6 - Yaw
-                map(Types.BYTE); // 7 - Pitch
-                map(Types.BYTE); // 8 - Head Pitch
-                map(Types.SHORT); // 9 - Velocity X
-                map(Types.SHORT); // 10 - Velocity Y
-                map(Types.SHORT); // 11 - Velocity Z
-                map(Types.ENTITY_DATA_LIST1_12, Types1_13.ENTITY_DATA_LIST); // 12 - Entity data
+        registerLegacyAddMob(ClientboundPackets1_12_1.ADD_MOB, Types.ENTITY_DATA_LIST1_12, Types1_13.ENTITY_DATA_LIST);
+        protocol.appendClientbound(ClientboundPackets1_12_1.ADD_MOB, trackerAndRewriterHandler(Types1_13.ENTITY_DATA_LIST));
 
-                handler(trackerAndRewriterHandler(Types1_13.ENTITY_DATA_LIST));
-            }
-        });
-
-        protocol.registerClientbound(ClientboundPackets1_12_1.ADD_PLAYER, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.VAR_INT); // 0 - Entity ID
-                map(Types.UUID); // 1 - Player UUID
-                map(Types.DOUBLE); // 2 - X
-                map(Types.DOUBLE); // 3 - Y
-                map(Types.DOUBLE); // 4 - Z
-                map(Types.BYTE); // 5 - Yaw
-                map(Types.BYTE); // 6 - Pitch
-                map(Types.ENTITY_DATA_LIST1_12, Types1_13.ENTITY_DATA_LIST); // 7 - Entity data
-
-                handler(trackerAndRewriterHandler(Types1_13.ENTITY_DATA_LIST, EntityTypes1_13.EntityType.PLAYER));
-            }
-        });
+        registerLegacyAddPlayer(ClientboundPackets1_12_1.ADD_PLAYER, Types.ENTITY_DATA_LIST1_12, Types1_13.ENTITY_DATA_LIST);
+        protocol.appendClientbound(ClientboundPackets1_12_1.ADD_PLAYER, trackerAndRewriterHandler(Types1_13.ENTITY_DATA_LIST, EntityTypes1_13.EntityType.PLAYER));
 
         protocol.registerClientbound(ClientboundPackets1_12_1.LOGIN, new PacketHandlers() {
             @Override
@@ -133,11 +87,7 @@ public class EntityPacketRewriter1_13 extends EntityRewriter<ClientboundPackets1
                 map(Types.UNSIGNED_BYTE); // 1 - Gamemode
                 map(Types.INT); // 2 - Dimension
 
-                handler(wrapper -> {
-                    ClientWorld clientChunks = wrapper.user().storables(protocol).clientWorld();
-                    int dimensionId = wrapper.get(Types.INT, 1);
-                    clientChunks.setEnvironment(dimensionId);
-                });
+                handler(clientWorldTrackerHandler(1, false));
                 handler(playerTrackerHandler());
                 handler(Protocol1_12_2To1_13.SEND_DECLARE_COMMANDS_AND_TAGS);
             }

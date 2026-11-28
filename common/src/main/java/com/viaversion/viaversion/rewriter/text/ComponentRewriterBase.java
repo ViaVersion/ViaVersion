@@ -309,7 +309,21 @@ public abstract class ComponentRewriterBase<C extends ClientboundPacketType> imp
     protected abstract void handleHoverEvent(final UserConnection connection, final JsonObject hoverEvent);
 
     protected void handleTranslate(final JsonObject object, final String translate) {
-        // To override if needed
+        final String mappedKey = mappedTranslationKey(translate);
+        if (mappedKey != null) {
+            object.addProperty("translate", mappedKey);
+        }
+    }
+
+    /**
+     * Returns the mapped translation key, or null if it should not be changed.
+     * Used by the default {@code handleTranslate} implementations for both json and tag components.
+     *
+     * @param translationKey translation key
+     * @return mapped translation key, or null if unchanged
+     */
+    protected @Nullable String mappedTranslationKey(final String translationKey) {
+        return null;
     }
 
     // -----------------------------------------------------------------------
@@ -357,7 +371,10 @@ public abstract class ComponentRewriterBase<C extends ClientboundPacketType> imp
     }
 
     protected void handleTranslate(final UserConnection connection, final CompoundTag parentTag, final StringTag translateTag) {
-        // To override if needed
+        final String mappedKey = mappedTranslationKey(translateTag.getValue());
+        if (mappedKey != null) {
+            translateTag.setValue(mappedKey);
+        }
     }
 
     protected abstract void handleHoverEvent(final UserConnection connection, final CompoundTag hoverEventTag);

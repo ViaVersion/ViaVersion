@@ -30,6 +30,7 @@ import com.viaversion.viaversion.api.data.Mappings;
 import com.viaversion.viaversion.api.data.entity.DimensionData;
 import com.viaversion.viaversion.api.data.entity.EntityTracker;
 import com.viaversion.viaversion.api.data.entity.TrackedEntity;
+import com.viaversion.viaversion.api.minecraft.ClientWorld;
 import com.viaversion.viaversion.api.minecraft.GameMode;
 import com.viaversion.viaversion.api.minecraft.Particle;
 import com.viaversion.viaversion.api.minecraft.entities.EntityType;
@@ -368,6 +369,63 @@ public abstract class EntityRewriter<C extends ClientboundPacketType, T extends 
         });
     }
 
+    public void registerLegacyAddEntity(final C packetType) {
+        protocol.registerClientbound(packetType, wrapper -> {
+            wrapper.passthrough(Types.VAR_INT); // 0 - Entity id
+            wrapper.passthrough(Types.UUID); // 1 - UUID
+            wrapper.passthrough(Types.BYTE); // 2 - Type
+            wrapper.passthrough(Types.DOUBLE); // 3 - X
+            wrapper.passthrough(Types.DOUBLE); // 4 - Y
+            wrapper.passthrough(Types.DOUBLE); // 5 - Z
+            wrapper.passthrough(Types.BYTE); // 6 - Pitch
+            wrapper.passthrough(Types.BYTE); // 7 - Yaw
+            wrapper.passthrough(Types.INT); // 8 - Data
+        });
+    }
+
+    public void registerLegacyAddMob(final C packetType, final Type<List<EntityData>> dataType, final Type<List<EntityData>> mappedDataType) {
+        registerLegacyAddMob(packetType, Types.VAR_INT, Types.VAR_INT, dataType, mappedDataType);
+    }
+
+    public void registerLegacyAddMob(
+        final C packetType,
+        final Type<? extends Number> entityTypeType,
+        final Type<? extends Number> mappedEntityTypeType,
+        final Type<List<EntityData>> dataType,
+        final Type<List<EntityData>> mappedDataType
+    ) {
+        protocol.registerClientbound(packetType, wrapper -> {
+            wrapper.passthrough(Types.VAR_INT); // 0 - Entity id
+            wrapper.passthrough(Types.UUID); // 1 - UUID
+            wrapper.passthroughAndMap(entityTypeType, mappedEntityTypeType); // 2 - Entity type
+            wrapper.passthrough(Types.DOUBLE); // 3 - X
+            wrapper.passthrough(Types.DOUBLE); // 4 - Y
+            wrapper.passthrough(Types.DOUBLE); // 5 - Z
+            wrapper.passthrough(Types.BYTE); // 6 - Yaw
+            wrapper.passthrough(Types.BYTE); // 7 - Pitch
+            wrapper.passthrough(Types.BYTE); // 8 - Head pitch
+            wrapper.passthrough(Types.SHORT); // 9 - Velocity X
+            wrapper.passthrough(Types.SHORT); // 10 - Velocity Y
+            wrapper.passthrough(Types.SHORT); // 11 - Velocity Z
+            wrapper.passthroughAndMap(dataType, mappedDataType); // 12 - Entity data
+        });
+    }
+
+    public void registerLegacyAddPlayer(final C packetType, @Nullable final Type<List<EntityData>> dataType, @Nullable final Type<List<EntityData>> mappedDataType) {
+        protocol.registerClientbound(packetType, wrapper -> {
+            wrapper.passthrough(Types.VAR_INT); // 0 - Entity id
+            wrapper.passthrough(Types.UUID); // 1 - Player UUID
+            wrapper.passthrough(Types.DOUBLE); // 2 - X
+            wrapper.passthrough(Types.DOUBLE); // 3 - Y
+            wrapper.passthrough(Types.DOUBLE); // 4 - Z
+            wrapper.passthrough(Types.BYTE); // 5 - Yaw
+            wrapper.passthrough(Types.BYTE); // 6 - Pitch
+            if (dataType != null) {
+                wrapper.passthroughAndMap(dataType, mappedDataType); // 7 - Entity data
+            }
+        });
+    }
+
     public void registerRemoveEntities(C packetType) {
         protocol.registerClientbound(packetType, wrapper -> {
             int[] entityIds = wrapper.passthrough(Types.VAR_INT_ARRAY_PRIMITIVE);
@@ -400,6 +458,39 @@ public abstract class EntityRewriter<C extends ClientboundPacketType, T extends 
         registerSetEntityData(packetType, protocol.types().entityDataList(), protocol.mappedTypes().entityDataList());
     }
 
+    public void registerLogin1_19(final C packetType) {
+        protocol.registerClientbound(packetType, wrapper -> {
+            wrapper.passthrough(Types.INT); // Entity id
+            wrapper.passthrough(Types.BOOLEAN); // Hardcore
+            wrapper.passthrough(Types.BYTE); // Gamemode
+            wrapper.passthrough(Types.BYTE); // Previous gamemode
+            wrapper.passthrough(Types.STRING_ARRAY); // World list
+            final CompoundTag registry = wrapper.passthrough(Types.NAMED_COMPOUND_TAG);
+            final String dimensionKey = wrapper.passthrough(Types.STRING);
+            final String world = wrapper.passthrough(Types.STRING);
+            cacheDimensionData(wrapper.user(), registry); // Caches dimensions to access data like height later
+            trackBiomeSize(wrapper.user(), registry); // Tracks the amount of biomes sent for chunk data
+            trackWorldDataByKey(wrapper.user(), dimensionKey, world); // Tracks world height and name for chunk data and entity (un)tracking
+        });
+    }
+
+    public void registerLogin1_20_2(final C packetType) {
+        protocol.registerClientbound(packetType, wrapper -> {
+            wrapper.passthrough(Types.INT); // Entity id
+            wrapper.passthrough(Types.BOOLEAN); // Hardcore
+            wrapper.passthrough(Types.STRING_ARRAY); // World List
+            wrapper.passthrough(Types.VAR_INT); // Max players
+            wrapper.passthrough(Types.VAR_INT); // View distance
+            wrapper.passthrough(Types.VAR_INT); // Simulation distance
+            wrapper.passthrough(Types.BOOLEAN); // Reduced debug info
+            wrapper.passthrough(Types.BOOLEAN); // Show death screen
+            wrapper.passthrough(Types.BOOLEAN); // Limited crafting
+            final String dimensionKey = wrapper.passthrough(Types.STRING);
+            final String world = wrapper.passthrough(Types.STRING);
+            trackWorldDataByKey(wrapper.user(), dimensionKey, world);
+        });
+    }
+
     public void registerLogin1_20_5(C packetType) {
         registerLogin1_20_5(packetType, Types.BYTE);
     }
@@ -429,6 +520,14 @@ public abstract class EntityRewriter<C extends ClientboundPacketType, T extends 
             tracker(wrapper.user()).setInstaBuild(gamemode == GameMode.CREATIVE.id());
 
             trackPlayer(wrapper.user(), entityId);
+        });
+    }
+
+    public void registerRespawn1_19(final C packetType) {
+        protocol.registerClientbound(packetType, wrapper -> {
+            final String dimensionKey = wrapper.passthrough(Types.STRING);
+            final String world = wrapper.passthrough(Types.STRING);
+            trackWorldDataByKey(wrapper.user(), dimensionKey, world); // Tracks world height and name for chunk data and entity (un)tracking
         });
     }
 
@@ -526,22 +625,21 @@ public abstract class EntityRewriter<C extends ClientboundPacketType, T extends 
     }
 
     public PacketHandler worldDataTrackerHandlerByKey() {
-        return wrapper -> {
-            EntityTracker tracker = tracker(wrapper.user());
-            String dimensionKey = wrapper.get(Types.STRING, 0);
-            DimensionData dimensionData = tracker.dimensionData(dimensionKey);
-            if (dimensionData == null) {
-                protocol.getLogger().severe("Dimension data missing for dimension: " + dimensionKey + ", falling back to overworld");
-                dimensionData = tracker.dimensionData("minecraft:overworld");
-                Preconditions.checkNotNull(dimensionData, "Overworld data missing");
-            }
+        return wrapper -> trackWorldDataByKey(wrapper.user(), wrapper.get(Types.STRING, 0), wrapper.get(Types.STRING, 1));
+    }
 
-            tracker.setCurrentWorldSectionHeight(dimensionData.height() >> 4);
-            tracker.setCurrentMinY(dimensionData.minY());
+    public void trackWorldDataByKey(final UserConnection connection, final String dimensionKey, final String world) {
+        EntityTracker tracker = tracker(connection);
+        DimensionData dimensionData = tracker.dimensionData(dimensionKey);
+        if (dimensionData == null) {
+            protocol.getLogger().severe("Dimension data missing for dimension: " + dimensionKey + ", falling back to overworld");
+            dimensionData = tracker.dimensionData("minecraft:overworld");
+            Preconditions.checkNotNull(dimensionData, "Overworld data missing");
+        }
 
-            String world = wrapper.get(Types.STRING, 1);
-            trackWorld(wrapper.user(), world);
-        };
+        tracker.setCurrentWorldSectionHeight(dimensionData.height() >> 4);
+        tracker.setCurrentMinY(dimensionData.minY());
+        trackWorld(connection, world);
     }
 
     public PacketHandler worldDataTrackerHandlerByKey1_20_5(final int dimensionIdIndex) {
@@ -667,6 +765,28 @@ public abstract class EntityRewriter<C extends ClientboundPacketType, T extends 
             }
 
             tracker(wrapper.user()).addEntity(entityId, entType);
+        };
+    }
+
+    /**
+     * Returns a packet handler tracking the pre-1.16 client world environment from the int dimension id at the given index.
+     *
+     * @param dimensionIndex        index of the int dimension id
+     * @param clearEntitiesOnChange whether tracked entities should be cleared if the environment changed
+     * @return packet handler
+     */
+    public PacketHandler clientWorldTrackerHandler(final int dimensionIndex, final boolean clearEntitiesOnChange) {
+        if (clearEntitiesOnChange) {
+            return wrapper -> {
+                final ClientWorld clientWorld = wrapper.user().storables(protocol).clientWorld();
+                if (clientWorld.setEnvironment(wrapper.get(Types.INT, dimensionIndex))) {
+                    tracker(wrapper.user()).clearEntities();
+                }
+            };
+        }
+        return wrapper -> {
+            final ClientWorld clientWorld = wrapper.user().storables(protocol).clientWorld();
+            clientWorld.setEnvironment(wrapper.get(Types.INT, dimensionIndex));
         };
     }
 

@@ -92,19 +92,6 @@ public final class Protocol1_21_11To26_1 extends AbstractProtocol<ClientboundPac
         super.registerPackets();
 
         appendClientbound(ClientboundConfigurationPackets1_21_9.FINISH_CONFIGURATION, wrapper -> {
-            final PacketWrapper clocksPacket = wrapper.create(ClientboundConfigurationPackets1_21_9.REGISTRY_DATA);
-            clocksPacket.write(Types.STRING, "world_clock");
-            clocksPacket.write(Types.REGISTRY_ENTRY_ARRAY, new RegistryEntry[]{
-                new RegistryEntry("minecraft:overworld", new CompoundTag()),
-                new RegistryEntry("minecraft:the_end", new CompoundTag())
-            });
-            clocksPacket.send(Protocol1_21_11To26_1.class);
-
-            sendSoundVariants(wrapper, "cat_sound_variant", MAPPINGS.catSoundVariants());
-            sendSoundVariants(wrapper, "cow_sound_variant", MAPPINGS.cowSoundVariants());
-            sendSoundVariants(wrapper, "pig_sound_variant", MAPPINGS.pigSoundVariants());
-            sendSoundVariants(wrapper, "chicken_sound_variant", MAPPINGS.chickenSoundVariants());
-
             // Make sure the client gets damage types and banner patterns, even if the server doesn't send tags
             final ProtocolStorables26_1 storables = wrapper.user().storables(this);
             if (!storables.tagsSent()) {
@@ -115,6 +102,10 @@ public final class Protocol1_21_11To26_1 extends AbstractProtocol<ClientboundPac
         });
 
         addRequiredRegistryEntries();
+        registryDataRewriter.addEntries("world_clock",
+            new RegistryEntry("minecraft:overworld", new CompoundTag()),
+            new RegistryEntry("minecraft:the_end", new CompoundTag())
+        );
         registryDataRewriter.addHandler("timeline", (key, tag) -> tag.putString("clock", "overworld"));
         registryDataRewriter.addHandler("wolf_sound_variant", (key, tag) -> {
             final CompoundTag sounds = new CompoundTag();
@@ -200,13 +191,6 @@ public final class Protocol1_21_11To26_1 extends AbstractProtocol<ClientboundPac
 
         final ProtocolStorables26_1 storables = wrapper.user().storables(this);
         storables.setTagsSent(true);
-    }
-
-    private void sendSoundVariants(final PacketWrapper wrapper, final String key, final CompoundTag tag) {
-        final PacketWrapper clocksPacket = wrapper.create(ClientboundConfigurationPackets1_21_9.REGISTRY_DATA);
-        clocksPacket.write(Types.STRING, key);
-        clocksPacket.write(Types.REGISTRY_ENTRY_ARRAY, registryDataRewriter.entriesFromTag(tag));
-        clocksPacket.send(Protocol1_21_11To26_1.class);
     }
 
     private void addRequiredRegistryEntries() {
@@ -357,6 +341,10 @@ public final class Protocol1_21_11To26_1 extends AbstractProtocol<ClientboundPac
             "burn_from_stepping", "panic_causes", "panic_environmental_causes", "mace_smash");
         tagRewriter.addEmptyTags(RegistryType.BANNER_PATTERN, "no_item_required", "pattern_item/flower", "pattern_item/creeper", "pattern_item/skull", "pattern_item/mojang",
             "pattern_item/globe", "pattern_item/piglin", "pattern_item/flow", "pattern_item/guster", "pattern_item/field_masoned", "pattern_item/bordure_indented");
+        registryDataRewriter.addEntries("cat_sound_variant", registryDataRewriter.entriesFromTag(MAPPINGS.catSoundVariants()));
+        registryDataRewriter.addEntries("cow_sound_variant", registryDataRewriter.entriesFromTag(MAPPINGS.cowSoundVariants()));
+        registryDataRewriter.addEntries("pig_sound_variant", registryDataRewriter.entriesFromTag(MAPPINGS.pigSoundVariants()));
+        registryDataRewriter.addEntries("chicken_sound_variant", registryDataRewriter.entriesFromTag(MAPPINGS.chickenSoundVariants()));
         super.onMappingDataLoaded();
     }
 

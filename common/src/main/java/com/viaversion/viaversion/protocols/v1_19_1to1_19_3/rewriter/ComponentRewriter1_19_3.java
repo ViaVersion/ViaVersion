@@ -17,10 +17,10 @@
  */
 package com.viaversion.viaversion.protocols.v1_19_1to1_19_3.rewriter;
 
-import com.google.gson.JsonObject;
 import com.viaversion.viaversion.api.protocol.Protocol;
 import com.viaversion.viaversion.protocols.v1_19to1_19_1.packet.ClientboundPackets1_19_1;
 import com.viaversion.viaversion.rewriter.text.JsonNBTComponentRewriter;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 public final class ComponentRewriter1_19_3 extends JsonNBTComponentRewriter<ClientboundPackets1_19_1> {
 
@@ -29,12 +29,13 @@ public final class ComponentRewriter1_19_3 extends JsonNBTComponentRewriter<Clie
     }
 
     @Override
-    protected void handleTranslate(final JsonObject object, final String translate) {
-        switch (translate) {
-            case "commands.locate.poi.invalid" -> object.addProperty("translate", "There is no point of interest with type \"%s\"");
-            case "commands.locate.biome.invalid" -> object.addProperty("translate", "There is no biome with type \"%s\"");
-            case "multiplayer.disconnect.missing_public_key" -> object.addProperty("translate", "Missing profile public key.\nThis server requires secure profiles.");
-            case "multiplayer.disconnect.invalid_public_key" -> object.addProperty("translate", "Invalid signature for profile public key.\nTry restarting your game.");
-        }
+    protected @Nullable String mappedTranslationKey(final String translationKey) {
+        return switch (translationKey) {
+            case "commands.locate.poi.invalid" -> "There is no point of interest with type \"%s\"";
+            case "commands.locate.biome.invalid" -> "There is no biome with type \"%s\"";
+            case "multiplayer.disconnect.missing_public_key" -> "Missing profile public key.\nThis server requires secure profiles.";
+            case "multiplayer.disconnect.invalid_public_key" -> "Invalid signature for profile public key.\nTry restarting your game.";
+            default -> null;
+        };
     }
 }

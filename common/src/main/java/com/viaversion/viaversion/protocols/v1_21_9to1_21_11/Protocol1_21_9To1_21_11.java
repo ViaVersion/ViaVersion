@@ -35,10 +35,8 @@ import com.viaversion.viaversion.api.minecraft.entities.EntityTypes1_21_11;
 import com.viaversion.viaversion.api.minecraft.entitydata.types.EntityDataTypes1_21_11;
 import com.viaversion.viaversion.api.minecraft.entitydata.types.EntityDataTypes1_21_9;
 import com.viaversion.viaversion.api.protocol.AbstractProtocol;
-import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
 import com.viaversion.viaversion.api.protocol.packet.provider.PacketTypesProvider;
 import com.viaversion.viaversion.api.protocol.packet.provider.SimplePacketTypesProvider;
-import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.api.type.types.chunk.ChunkType1_21_5;
 import com.viaversion.viaversion.api.type.types.misc.ParticleType;
 import com.viaversion.viaversion.api.type.types.version.Types1_20_5;
@@ -94,20 +92,10 @@ public final class Protocol1_21_9To1_21_11 extends AbstractProtocol<ClientboundP
     protected void registerPackets() {
         super.registerPackets();
 
-        appendClientbound(ClientboundConfigurationPackets1_21_9.FINISH_CONFIGURATION, wrapper -> {
-            final PacketWrapper zombieNautilusVariantsPacket = wrapper.create(ClientboundConfigurationPackets1_21_9.REGISTRY_DATA);
-            zombieNautilusVariantsPacket.write(Types.STRING, "zombie_nautilus_variant");
-            final CompoundTag temperateZombieNautilus = new CompoundTag();
-            temperateZombieNautilus.putString("asset_id", "entity/zombie_nautilus/temperate");
-            temperateZombieNautilus.put("spawn_conditions", new ListTag<>(CompoundTag.class));
-            zombieNautilusVariantsPacket.write(Types.REGISTRY_ENTRY_ARRAY, new RegistryEntry[]{new RegistryEntry("minecraft:pale", temperateZombieNautilus)});
-            zombieNautilusVariantsPacket.send(Protocol1_21_9To1_21_11.class);
-
-            final PacketWrapper timelinePacket = wrapper.create(ClientboundConfigurationPackets1_21_9.REGISTRY_DATA);
-            timelinePacket.write(Types.STRING, "timeline");
-            timelinePacket.write(Types.REGISTRY_ENTRY_ARRAY, registryDataRewriter.entriesFromTag(MAPPINGS.timelineRegistry()));
-            timelinePacket.send(Protocol1_21_9To1_21_11.class);
-        });
+        final CompoundTag temperateZombieNautilus = new CompoundTag();
+        temperateZombieNautilus.putString("asset_id", "entity/zombie_nautilus/temperate");
+        temperateZombieNautilus.put("spawn_conditions", new ListTag<>(CompoundTag.class));
+        registryDataRewriter.addEntries("zombie_nautilus_variant", new RegistryEntry("minecraft:pale", temperateZombieNautilus));
 
         registryDataRewriter.addHandler("dimension_type", (key, tag) -> {
             final ByteTag trueTag = new ByteTag((byte) 1);
@@ -297,6 +285,7 @@ public final class Protocol1_21_9To1_21_11 extends AbstractProtocol<ClientboundP
             StructuredDataKey.BREAK_SOUND, StructuredDataKey.COW_VARIANT, StructuredDataKey.CHICKEN_VARIANT1_21_5, StructuredDataKey.WOLF_SOUND_VARIANT,
             StructuredDataKey.USE_EFFECTS, StructuredDataKey.MINIMUM_ATTACK_CHARGE, StructuredDataKey.DAMAGE_TYPE1_21_11, StructuredDataKey.PIERCING_WEAPON,
             StructuredDataKey.KINETIC_WEAPON, StructuredDataKey.SWING_ANIMATION, StructuredDataKey.ZOMBIE_NAUTILUS_VARIANT1_21_11);
+        registryDataRewriter.addEntries("timeline", registryDataRewriter.entriesFromTag(MAPPINGS.timelineRegistry()));
         super.onMappingDataLoaded();
     }
 

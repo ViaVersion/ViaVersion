@@ -155,24 +155,14 @@ public final class Protocol26_2To26_3 extends AbstractProtocol<ClientboundPacket
             tag.putString("palette_id", BlockItemPacketRewriter26_3.trimPaletteId(assetName.getValue()));
         });
 
-        appendClientbound(ClientboundConfigurationPackets1_21_9.FINISH_CONFIGURATION, wrapper -> {
-            final PacketWrapper clocksPacket = wrapper.create(ClientboundConfigurationPackets26_3.REGISTRY_DATA);
-            clocksPacket.write(Types.STRING, "decorated_pot_pattern");
-            final RegistryEntry[] entries = new RegistryEntry[POT_PATTERNS.length];
-            for (int i = 0; i < POT_PATTERNS.length; i++) {
-                final String key = POT_PATTERNS[i];
-                final CompoundTag tag = new CompoundTag();
-                tag.putString("asset_id", key + "_pottery_pattern");
-                entries[i] = new RegistryEntry(key, tag);
-            }
-            clocksPacket.write(Types.REGISTRY_ENTRY_ARRAY, entries);
-            clocksPacket.send(Protocol26_2To26_3.class);
-
-            final PacketWrapper blockTransformersPacket = wrapper.create(ClientboundConfigurationPackets26_3.REGISTRY_DATA);
-            blockTransformersPacket.write(Types.STRING, "block_transformer");
-            blockTransformersPacket.write(Types.REGISTRY_ENTRY_ARRAY, registryDataRewriter.entriesFromTag(MAPPINGS.blockTransformerRegistry()));
-            blockTransformersPacket.send(Protocol26_2To26_3.class);
-        });
+        final RegistryEntry[] potPatterns = new RegistryEntry[POT_PATTERNS.length];
+        for (int i = 0; i < POT_PATTERNS.length; i++) {
+            final String key = POT_PATTERNS[i];
+            final CompoundTag tag = new CompoundTag();
+            tag.putString("asset_id", key + "_pottery_pattern");
+            potPatterns[i] = new RegistryEntry(key, tag);
+        }
+        registryDataRewriter.addEntries("decorated_pot_pattern", potPatterns);
 
         replaceClientbound(ClientboundPackets26_1.PLAYER_CHAT, wrapper -> {
             wrapper.passthrough(Types.VAR_INT); // Index
@@ -278,6 +268,7 @@ public final class Protocol26_2To26_3 extends AbstractProtocol<ClientboundPacket
             StructuredDataKey.WAXED, StructuredDataKey.CUSHION_COLOR, StructuredDataKey.ATTACK_ANIMATION, StructuredDataKey.INTERACT_ANIMATION);
 
         tagRewriter.renameTag(RegistryType.BLOCK, "convertable_to_mud", "convertible_to_mud");
+        registryDataRewriter.addEntries("block_transformer", registryDataRewriter.entriesFromTag(MAPPINGS.blockTransformerRegistry()));
 
         super.onMappingDataLoaded();
     }

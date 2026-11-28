@@ -42,11 +42,13 @@ import com.viaversion.viaversion.api.type.types.item.ItemType1_20_5;
 import com.viaversion.viaversion.api.type.types.version.VersionedTypesHolder;
 import com.viaversion.viaversion.data.item.ItemHasherBase;
 import com.viaversion.viaversion.data.item.OriginalHashedItem;
+import com.viaversion.viaversion.util.Key;
 import com.viaversion.viaversion.util.Limit;
 import com.viaversion.viaversion.util.Rewritable;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import java.util.function.Supplier;
+import java.util.logging.Level;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 public class ItemRewriter<C extends ClientboundPacketType, S extends ServerboundPacketType,
@@ -404,16 +406,17 @@ public class ItemRewriter<C extends ClientboundPacketType, S extends Serverbound
     }
 
     public void registerCustomPayloadTradeList(C packetType) {
-        protocol.registerClientbound(packetType, new PacketHandlers() {
-            @Override
-            protected void register() {
-                map(Types.STRING); // 0 - Channel
-                handlerSoftFail(wrapper -> {
-                    final String channel = wrapper.get(Types.STRING, 0);
-                    if (channel.equals("MC|TrList")) {
-                        handleTradeList(wrapper);
-                    }
-                });
+        protocol.registerClientbound(packetType, wrapper -> {
+            if (wrapper.passthrough(Types.STRING).equals("MC|TrList")) {
+                PacketHandlers.softFailing(wrapper, this::handleTradeList);
+            }
+        });
+    }
+
+    public void registerCustomPayloadTradeList(C packetType, String channel) {
+        protocol.registerClientbound(packetType, wrapper -> {
+            if (Key.namespaced(wrapper.passthrough(Types.STRING)).equals(channel)) {
+                PacketHandlers.softFailing(wrapper, this::handleTradeList);
             }
         });
     }

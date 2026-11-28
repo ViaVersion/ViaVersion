@@ -282,14 +282,7 @@ public class Protocol1_12_2To1_13 extends AbstractProtocol<ClientboundPackets1_1
             }
         });
 
-        registerClientbound(ClientboundPackets1_12_1.OPEN_SCREEN, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.UNSIGNED_BYTE); // Id
-                map(Types.STRING); // Window type
-                handler(wrapper -> componentRewriter.processText(wrapper.user(), wrapper.passthrough(Types.COMPONENT))); // Title
-            }
-        });
+        componentRewriter.registerLegacyOpenWindow(ClientboundPackets1_12_1.OPEN_SCREEN);
 
         registerClientbound(ClientboundPackets1_12_1.COOLDOWN, wrapper -> {
             int item = wrapper.read(Types.VAR_INT);
@@ -498,40 +491,6 @@ public class Protocol1_12_2To1_13 extends AbstractProtocol<ClientboundPackets1_1
                 }
             }
         });
-
-        registerClientbound(ClientboundPackets1_12_1.UPDATE_ADVANCEMENTS, wrapper -> {
-            wrapper.passthrough(Types.BOOLEAN); // Reset/clear
-            int size = wrapper.passthrough(Types.VAR_INT); // Mapping size
-
-            for (int i = 0; i < size; i++) {
-                wrapper.passthrough(Types.STRING); // Identifier
-                wrapper.passthrough(Types.OPTIONAL_STRING); // Parent
-
-                // Display data
-                if (wrapper.passthrough(Types.BOOLEAN)) {
-                    componentRewriter.processText(wrapper.user(), wrapper.passthrough(Types.COMPONENT)); // Title
-                    componentRewriter.processText(wrapper.user(), wrapper.passthrough(Types.COMPONENT)); // Description
-                    Item icon = wrapper.read(Types.ITEM1_8);
-                    itemRewriter.handleItemToClient(wrapper.user(), icon);
-                    wrapper.write(Types.ITEM1_13, icon); // Translate item to flat item
-                    wrapper.passthrough(Types.VAR_INT); // Frame type
-                    int flags = wrapper.passthrough(Types.INT); // Flags
-                    if ((flags & 1) != 0) {
-                        wrapper.passthrough(Types.STRING); // Background texture
-                    }
-                    wrapper.passthrough(Types.FLOAT); // X
-                    wrapper.passthrough(Types.FLOAT); // Y
-                }
-
-                wrapper.passthrough(Types.STRING_ARRAY); // Criteria
-
-                int arrayLength = wrapper.passthrough(Types.VAR_INT);
-                for (int array = 0; array < arrayLength; array++) {
-                    wrapper.passthrough(Types.STRING_ARRAY); // String array
-                }
-            }
-        });
-
 
         // Incoming packets
         // New packet 0x02 - Login Plugin Message

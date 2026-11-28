@@ -33,18 +33,8 @@ public class EntityPacketRewriter1_10 extends EntityRewriter<ClientboundPackets1
 
     @Override
     protected void registerPackets() {
-        protocol.registerClientbound(ClientboundPackets1_9_3.ADD_ENTITY, wrapper -> {
-            wrapper.passthrough(Types.VAR_INT); // Entity id
-            wrapper.passthrough(Types.UUID); // UUID
-            wrapper.passthrough(Types.BYTE); // Type
-            wrapper.passthrough(Types.DOUBLE); // X
-            wrapper.passthrough(Types.DOUBLE); // Y
-            wrapper.passthrough(Types.DOUBLE); // Z
-            wrapper.passthrough(Types.BYTE); // Pitch
-            wrapper.passthrough(Types.BYTE); // Yaw
-            wrapper.passthrough(Types.INT); // Data
-            objectTrackerHandler().handle(wrapper);
-        });
+        registerLegacyAddEntity(ClientboundPackets1_9_3.ADD_ENTITY);
+        protocol.appendClientbound(ClientboundPackets1_9_3.ADD_ENTITY, objectTrackerHandler());
         protocol.registerClientbound(ClientboundPackets1_9_3.ADD_MOB, wrapper -> {
             final int entityId = wrapper.passthrough(Types.VAR_INT);
             wrapper.passthrough(Types.UUID); // UUID

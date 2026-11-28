@@ -26,6 +26,7 @@ import com.viaversion.viaversion.protocols.v1_15_2to1_16.Protocol1_15_2To1_16;
 import com.viaversion.viaversion.rewriter.text.JsonNBTComponentRewriter;
 import java.util.HashMap;
 import java.util.Map;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 public class ComponentRewriter1_16 extends JsonNBTComponentRewriter<ClientboundPackets1_15> {
     private final Map<String, String> mappings = new HashMap<>();
@@ -87,11 +88,8 @@ public class ComponentRewriter1_16 extends JsonNBTComponentRewriter<ClientboundP
     }
 
     @Override
-    protected void handleTranslate(JsonObject object, String translate) {
+    protected @Nullable String mappedTranslationKey(final String translationKey) {
         // A few keys were removed - manually set the text of relevant ones
-        String mappedTranslation = mappings.get(translate);
-        if (mappedTranslation != null) {
-            object.addProperty("translate", mappedTranslation);
-        }
+        return mappings.get(translationKey);
     }
 }

@@ -30,7 +30,6 @@ import com.viaversion.viaversion.api.protocol.remapper.PacketHandlers;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.api.type.types.version.VersionedTypes;
 import com.viaversion.viaversion.protocols.v1_20_3to1_20_5.packet.ServerboundPackets1_20_5;
-import com.viaversion.viaversion.protocols.v1_20_5to1_21.packet.ClientboundConfigurationPackets1_21;
 import com.viaversion.viaversion.protocols.v1_20_5to1_21.packet.ClientboundPacket1_21;
 import com.viaversion.viaversion.protocols.v1_20_5to1_21.packet.ClientboundPackets1_21;
 import com.viaversion.viaversion.protocols.v1_21to1_21_2.Protocol1_21To1_21_2;
@@ -95,21 +94,16 @@ public final class EntityPacketRewriter1_21_2 extends EntityRewriter<Clientbound
             entity.setRotation(yaw, pitch);
         });
 
-        protocol.appendClientbound(ClientboundConfigurationPackets1_21.FINISH_CONFIGURATION, wrapper -> {
-            final PacketWrapper instrumentsPacket = wrapper.create(ClientboundConfigurationPackets1_21.REGISTRY_DATA);
-            instrumentsPacket.write(Types.STRING, "minecraft:instrument");
-            final RegistryEntry[] entries = new RegistryEntry[GOAT_HORN_INSTRUMENTS.length];
-            for (int i = 0; i < GOAT_HORN_INSTRUMENTS.length; i++) {
-                final CompoundTag tag = new CompoundTag();
-                tag.putString("sound_event", "item.goat_horn.sound." + i);
-                tag.putFloat("use_duration", 7);
-                tag.putInt("range", 256);
-                tag.putString("description", "");
-                entries[i] = new RegistryEntry(GOAT_HORN_INSTRUMENTS[i], tag);
-            }
-            instrumentsPacket.write(Types.REGISTRY_ENTRY_ARRAY, entries);
-            instrumentsPacket.send(Protocol1_21To1_21_2.class);
-        });
+        final RegistryEntry[] instruments = new RegistryEntry[GOAT_HORN_INSTRUMENTS.length];
+        for (int i = 0; i < GOAT_HORN_INSTRUMENTS.length; i++) {
+            final CompoundTag tag = new CompoundTag();
+            tag.putString("sound_event", "item.goat_horn.sound." + i);
+            tag.putFloat("use_duration", 7);
+            tag.putInt("range", 256);
+            tag.putString("description", "");
+            instruments[i] = new RegistryEntry(GOAT_HORN_INSTRUMENTS[i], tag);
+        }
+        protocol.getRegistryDataRewriter().addEntries("instrument", instruments);
 
         protocol.replaceClientbound(ClientboundPackets1_21.LOGIN, new PacketHandlers() {
             @Override

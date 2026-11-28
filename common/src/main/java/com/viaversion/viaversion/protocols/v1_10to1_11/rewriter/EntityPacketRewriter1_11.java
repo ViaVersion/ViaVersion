@@ -20,7 +20,6 @@ package com.viaversion.viaversion.protocols.v1_10to1_11.rewriter;
 import com.viaversion.nbt.tag.CompoundTag;
 import com.viaversion.nbt.tag.StringTag;
 import com.viaversion.viaversion.api.Via;
-import com.viaversion.viaversion.api.minecraft.ClientWorld;
 import com.viaversion.viaversion.api.minecraft.entities.EntityTypes1_10;
 import com.viaversion.viaversion.api.minecraft.entities.EntityTypes1_11;
 import com.viaversion.viaversion.api.minecraft.entities.EntityTypes1_11.EntityType;
@@ -55,11 +54,7 @@ public class EntityPacketRewriter1_11 extends EntityRewriter<ClientboundPackets1
                 map(Types.INT); // 0 - Entity ID
                 map(Types.UNSIGNED_BYTE); // 1 - Gamemode
                 map(Types.INT); // 2 - Dimension
-                handler(wrapper -> {
-                    ClientWorld clientWorld = wrapper.user().storables(protocol).clientWorld();
-                    int dimensionId = wrapper.get(Types.INT, 1);
-                    clientWorld.setEnvironment(dimensionId);
-                });
+                handler(clientWorldTrackerHandler(1, false));
             }
         });
 
@@ -67,85 +62,46 @@ public class EntityPacketRewriter1_11 extends EntityRewriter<ClientboundPackets1
             @Override
             public void register() {
                 map(Types.INT);
-                handler(wrapper -> {
-                    ClientWorld clientWorld = wrapper.user().storables(protocol).clientWorld();
-                    int dimensionId = wrapper.get(Types.INT, 0);
-                    if (clientWorld.setEnvironment(dimensionId)) {
-                        tracker(wrapper.user()).clearEntities();
-                    }
-                });
+                handler(clientWorldTrackerHandler(0, true));
             }
         });
 
-        protocol.registerClientbound(ClientboundPackets1_9_3.ADD_ENTITY, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.VAR_INT); // 0 - Entity id
-                map(Types.UUID); // 1 - UUID
-                map(Types.BYTE); // 2 - Type
-                map(Types.DOUBLE); // 3 - X
-                map(Types.DOUBLE); // 4 - Y
-                map(Types.DOUBLE); // 5 - Z
-                map(Types.BYTE); // 6 - Pitch
-                map(Types.BYTE); // 7 - Yaw
-                map(Types.INT); // 8 - Data
+        registerLegacyAddEntity(ClientboundPackets1_9_3.ADD_ENTITY);
+        protocol.appendClientbound(ClientboundPackets1_9_3.ADD_ENTITY, objectTrackerHandler());
+        protocol.appendClientbound(ClientboundPackets1_9_3.ADD_ENTITY, wrapper -> {
+            byte type = wrapper.get(Types.BYTE, 0);
+            if (type == EntityTypes1_10.ObjectType.FISHIHNG_HOOK.getId()) {
+                tryFixFishingHookVelocity(wrapper);
+            } else if (type == EntityTypes1_10.ObjectType.ITEM.getId()) {
+                // Older clients used stone as fallback as long as the entity data was not set
+                final int entityId = wrapper.get(Types.VAR_INT, 0);
 
-                // Track Entity
-                handler(objectTrackerHandler());
-                handler(wrapper -> {
-                    byte type = wrapper.get(Types.BYTE, 0);
-                    if (type == EntityTypes1_10.ObjectType.FISHIHNG_HOOK.getId()) {
-                        tryFixFishingHookVelocity(wrapper);
-                    } else if (type == EntityTypes1_10.ObjectType.ITEM.getId()) {
-                        // Older clients used stone as fallback as long as the entity data was not set
-                        final int entityId = wrapper.get(Types.VAR_INT, 0);
+                wrapper.send(Protocol1_10To1_11.class);
+                wrapper.cancel();
 
-                        wrapper.send(Protocol1_10To1_11.class);
-                        wrapper.cancel();
+                final List<EntityData> entityDataList = new ArrayList<>();
+                entityDataList.add(new EntityData(6, EntityDataTypes1_9.ITEM, new DataItem(1, (byte) 1, null)));
 
-                        final List<EntityData> entityDataList = new ArrayList<>();
-                        entityDataList.add(new EntityData(6, EntityDataTypes1_9.ITEM, new DataItem(1, (byte) 1, null)));
-
-                        final PacketWrapper setItem = PacketWrapper.create(ClientboundPackets1_9_3.SET_ENTITY_DATA, wrapper.user());
-                        setItem.write(Types.VAR_INT, entityId);
-                        setItem.write(Types.ENTITY_DATA_LIST1_9, entityDataList);
-                        setItem.send(Protocol1_10To1_11.class);
-                    }
-                });
+                final PacketWrapper setItem = PacketWrapper.create(ClientboundPackets1_9_3.SET_ENTITY_DATA, wrapper.user());
+                setItem.write(Types.VAR_INT, entityId);
+                setItem.write(Types.ENTITY_DATA_LIST1_9, entityDataList);
+                setItem.send(Protocol1_10To1_11.class);
             }
         });
 
-        protocol.registerClientbound(ClientboundPackets1_9_3.ADD_MOB, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.VAR_INT); // 0 - Entity ID
-                map(Types.UUID); // 1 - Entity UUID
-                map(Types.UNSIGNED_BYTE, Types.VAR_INT); // 2 - Entity Type
-                map(Types.DOUBLE); // 3 - X
-                map(Types.DOUBLE); // 4 - Y
-                map(Types.DOUBLE); // 5 - Z
-                map(Types.BYTE); // 6 - Yaw
-                map(Types.BYTE); // 7 - Pitch
-                map(Types.BYTE); // 8 - Head Pitch
-                map(Types.SHORT); // 9 - Velocity X
-                map(Types.SHORT); // 10 - Velocity Y
-                map(Types.SHORT); // 11 - Velocity Z
-                map(Types.ENTITY_DATA_LIST1_9); // 12 - Entity data
+        registerLegacyAddMob(ClientboundPackets1_9_3.ADD_MOB, Types.UNSIGNED_BYTE, Types.VAR_INT, Types.ENTITY_DATA_LIST1_9, Types.ENTITY_DATA_LIST1_9);
+        protocol.appendClientbound(ClientboundPackets1_9_3.ADD_MOB, wrapper -> {
+            int entityId = wrapper.get(Types.VAR_INT, 0);
+            // Change Type :)
+            int type = wrapper.get(Types.VAR_INT, 1);
 
-                handler(wrapper -> {
-                    int entityId = wrapper.get(Types.VAR_INT, 0);
-                    // Change Type :)
-                    int type = wrapper.get(Types.VAR_INT, 1);
+            EntityTypes1_11.EntityType entType = rewriteEntityType(type, wrapper.get(Types.ENTITY_DATA_LIST1_9, 0));
+            if (entType != null) {
+                wrapper.set(Types.VAR_INT, 1, entType.getId());
 
-                    EntityTypes1_11.EntityType entType = rewriteEntityType(type, wrapper.get(Types.ENTITY_DATA_LIST1_9, 0));
-                    if (entType != null) {
-                        wrapper.set(Types.VAR_INT, 1, entType.getId());
-
-                        // Register Type ID
-                        wrapper.user().getEntityTracker(protocol).addEntity(entityId, entType);
-                        handleEntityData(entityId, wrapper.get(Types.ENTITY_DATA_LIST1_9, 0), wrapper.user());
-                    }
-                });
+                // Register Type ID
+                wrapper.user().getEntityTracker(protocol).addEntity(entityId, entType);
+                handleEntityData(entityId, wrapper.get(Types.ENTITY_DATA_LIST1_9, 0), wrapper.user());
             }
         });
 

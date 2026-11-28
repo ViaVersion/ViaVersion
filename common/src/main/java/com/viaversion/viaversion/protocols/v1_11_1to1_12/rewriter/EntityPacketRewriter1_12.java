@@ -17,7 +17,6 @@
  */
 package com.viaversion.viaversion.protocols.v1_11_1to1_12.rewriter;
 
-import com.viaversion.viaversion.api.minecraft.ClientWorld;
 import com.viaversion.viaversion.api.minecraft.entities.EntityType;
 import com.viaversion.viaversion.api.minecraft.entities.EntityTypes1_12;
 import com.viaversion.viaversion.api.minecraft.item.Item;
@@ -44,11 +43,8 @@ public class EntityPacketRewriter1_12 extends EntityRewriter<ClientboundPackets1
                 map(Types.INT);
                 map(Types.UNSIGNED_BYTE);
                 map(Types.INT);
+                handler(clientWorldTrackerHandler(1, false));
                 handler(wrapper -> {
-                    ClientWorld clientWorld = wrapper.user().storables(protocol).clientWorld();
-                    int dimensionId = wrapper.get(Types.INT, 1);
-                    clientWorld.setEnvironment(dimensionId);
-
                     // Reset recipes
                     if (wrapper.user().getProtocolInfo().protocolVersion().newerThanOrEqualTo(ProtocolVersion.v1_13)) {
                         wrapper.create(ClientboundPackets1_13.UPDATE_RECIPES, packetWrapper -> packetWrapper.write(Types.VAR_INT, 0))
@@ -62,55 +58,15 @@ public class EntityPacketRewriter1_12 extends EntityRewriter<ClientboundPackets1
             @Override
             public void register() {
                 map(Types.INT);
-                handler(wrapper -> {
-                    ClientWorld clientWorld = wrapper.user().storables(protocol).clientWorld();
-                    int dimensionId = wrapper.get(Types.INT, 0);
-                    if (clientWorld.setEnvironment(dimensionId)) {
-                        tracker(wrapper.user()).clearEntities();
-                    }
-                });
+                handler(clientWorldTrackerHandler(0, true));
             }
         });
 
-        protocol.registerClientbound(ClientboundPackets1_9_3.ADD_ENTITY, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.VAR_INT); // 0 - Entity id
-                map(Types.UUID); // 1 - UUID
-                map(Types.BYTE); // 2 - Type
-                map(Types.DOUBLE); // 3 - X
-                map(Types.DOUBLE); // 4 - Y
-                map(Types.DOUBLE); // 5 - Z
-                map(Types.BYTE); // 6 - Pitch
-                map(Types.BYTE); // 7 - Yaw
-                map(Types.INT); // 8 - Data
+        registerLegacyAddEntity(ClientboundPackets1_9_3.ADD_ENTITY);
+        protocol.appendClientbound(ClientboundPackets1_9_3.ADD_ENTITY, objectTrackerHandler());
 
-                // Track Entity
-                handler(objectTrackerHandler());
-            }
-        });
-
-        protocol.registerClientbound(ClientboundPackets1_9_3.ADD_MOB, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.VAR_INT); // 0 - Entity ID
-                map(Types.UUID); // 1 - Entity UUID
-                map(Types.VAR_INT); // 2 - Entity Type
-                map(Types.DOUBLE); // 3 - X
-                map(Types.DOUBLE); // 4 - Y
-                map(Types.DOUBLE); // 5 - Z
-                map(Types.BYTE); // 6 - Yaw
-                map(Types.BYTE); // 7 - Pitch
-                map(Types.BYTE); // 8 - Head Pitch
-                map(Types.SHORT); // 9 - Velocity X
-                map(Types.SHORT); // 10 - Velocity Y
-                map(Types.SHORT); // 11 - Velocity Z
-                map(Types.ENTITY_DATA_LIST1_9, Types.ENTITY_DATA_LIST1_12); // 12 - Entity data
-
-                // Track mob and rewrite entity data
-                handler(trackerAndRewriterHandler(Types.ENTITY_DATA_LIST1_12));
-            }
-        });
+        registerLegacyAddMob(ClientboundPackets1_9_3.ADD_MOB, Types.ENTITY_DATA_LIST1_9, Types.ENTITY_DATA_LIST1_12);
+        protocol.appendClientbound(ClientboundPackets1_9_3.ADD_MOB, trackerAndRewriterHandler(Types.ENTITY_DATA_LIST1_12));
 
         registerRemoveEntities(ClientboundPackets1_9_3.REMOVE_ENTITIES);
         registerSetEntityData(ClientboundPackets1_9_3.SET_ENTITY_DATA, Types.ENTITY_DATA_LIST1_9, Types.ENTITY_DATA_LIST1_12);

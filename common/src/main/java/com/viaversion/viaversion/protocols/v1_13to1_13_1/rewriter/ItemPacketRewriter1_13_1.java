@@ -18,7 +18,6 @@
 package com.viaversion.viaversion.protocols.v1_13to1_13_1.rewriter;
 
 import com.viaversion.viaversion.api.minecraft.item.Item;
-import com.viaversion.viaversion.api.protocol.remapper.PacketHandlers;
 import com.viaversion.viaversion.api.type.Type;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.protocols.v1_12_2to1_13.packet.ClientboundPackets1_13;
@@ -36,36 +35,7 @@ public class ItemPacketRewriter1_13_1 extends ItemRewriter<ClientboundPackets1_1
 
     @Override
     public void registerPackets() {
-        protocol.registerClientbound(ClientboundPackets1_13.CUSTOM_PAYLOAD, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.STRING); // Channel
-                handlerSoftFail(wrapper -> {
-                    String channel = Key.namespaced(wrapper.get(Types.STRING, 0));
-                    if (channel.equals("minecraft:trader_list")) {
-                        wrapper.passthrough(Types.INT); // Passthrough Window ID
-
-                        int size = wrapper.passthrough(Types.UNSIGNED_BYTE);
-                        for (int i = 0; i < size; i++) {
-                            // Input Item
-                            handleItemToClient(wrapper.user(), wrapper.passthrough(Types.ITEM1_13));
-                            // Output Item
-                            handleItemToClient(wrapper.user(), wrapper.passthrough(Types.ITEM1_13));
-
-                            boolean secondItem = wrapper.passthrough(Types.BOOLEAN); // Has second item
-                            if (secondItem) {
-                                // Second Item
-                                handleItemToClient(wrapper.user(), wrapper.passthrough(Types.ITEM1_13));
-                            }
-
-                            wrapper.passthrough(Types.BOOLEAN); // Trade disabled
-                            wrapper.passthrough(Types.INT); // Number of tools uses
-                            wrapper.passthrough(Types.INT); // Maximum number of trade uses
-                        }
-                    }
-                });
-            }
-        });
+        registerCustomPayloadTradeList(ClientboundPackets1_13.CUSTOM_PAYLOAD, "minecraft:trader_list");
 
         RecipeRewriter<ClientboundPackets1_13> recipeRewriter = new RecipeRewriter<>(protocol) {
             @Override

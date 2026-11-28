@@ -44,39 +44,24 @@ public final class EntityPacketRewriter1_19_4 extends EntityRewriter<Clientbound
 
     @Override
     public void registerPackets() {
-        protocol.registerClientbound(ClientboundPackets1_19_3.LOGIN, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.INT); // Entity id
-                map(Types.BOOLEAN); // Hardcore
-                map(Types.BYTE); // Gamemode
-                map(Types.BYTE); // Previous Gamemode
-                map(Types.STRING_ARRAY); // World List
-                map(Types.NAMED_COMPOUND_TAG); // Dimension registry
-                map(Types.STRING); // Dimension key
-                map(Types.STRING); // World
-                handler(dimensionDataHandler());
-                handler(biomeSizeTracker());
-                handler(worldDataTrackerHandlerByKey());
-                handler(playerTrackerHandler());
-                handler(wrapper -> {
-                    final CompoundTag registry = wrapper.get(Types.NAMED_COMPOUND_TAG, 0);
-                    final CompoundTag damageTypeRegistry = protocol.getMappingData().damageTypesRegistry();
-                    registry.put("minecraft:damage_type", damageTypeRegistry);
+        registerLogin1_19(ClientboundPackets1_19_3.LOGIN);
+        protocol.appendClientbound(ClientboundPackets1_19_3.LOGIN, playerTrackerHandler());
+        protocol.appendClientbound(ClientboundPackets1_19_3.LOGIN, wrapper -> {
+            final CompoundTag registry = wrapper.get(Types.NAMED_COMPOUND_TAG, 0);
+            final CompoundTag damageTypeRegistry = protocol.getMappingData().damageTypesRegistry();
+            registry.put("minecraft:damage_type", damageTypeRegistry);
 
-                    final CompoundTag trimMaterialRegistry = new CompoundTag();
-                    trimMaterialRegistry.putString("type", "minecraft:trim_material");
-                    trimMaterialRegistry.put("value", new ListTag<>(CompoundTag.class));
-                    registry.put("minecraft:trim_material", trimMaterialRegistry);
+            final CompoundTag trimMaterialRegistry = new CompoundTag();
+            trimMaterialRegistry.putString("type", "minecraft:trim_material");
+            trimMaterialRegistry.put("value", new ListTag<>(CompoundTag.class));
+            registry.put("minecraft:trim_material", trimMaterialRegistry);
 
-                    final ListTag<CompoundTag> biomes = TagUtil.getRegistryEntries(registry, "worldgen/biome");
-                    for (final CompoundTag biomeTag : biomes) {
-                        final CompoundTag biomeData = biomeTag.getCompoundTag("element");
-                        final StringTag precipitation = biomeData.getStringTag("precipitation");
-                        final byte precipitationByte = precipitation.getValue().equals("none") ? (byte) 0 : 1;
-                        biomeData.put("has_precipitation", new ByteTag(precipitationByte));
-                    }
-                });
+            final ListTag<CompoundTag> biomes = TagUtil.getRegistryEntries(registry, "worldgen/biome");
+            for (final CompoundTag biomeTag : biomes) {
+                final CompoundTag biomeData = biomeTag.getCompoundTag("element");
+                final StringTag precipitation = biomeData.getStringTag("precipitation");
+                final byte precipitationByte = precipitation.getValue().equals("none") ? (byte) 0 : 1;
+                biomeData.put("has_precipitation", new ByteTag(precipitationByte));
             }
         });
 
@@ -180,15 +165,8 @@ public final class EntityPacketRewriter1_19_4 extends EntityRewriter<Clientbound
             }
         });
 
-        protocol.registerClientbound(ClientboundPackets1_19_3.RESPAWN, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.STRING); // Dimension
-                map(Types.STRING); // World
-                handler(worldDataTrackerHandlerByKey());
-                handler(wrapper -> wrapper.user().<ProtocolStorables1_19_4>storables(protocol).setPlayerVehicleTracker(new PlayerVehicleTracker()));
-            }
-        });
+        registerRespawn1_19(ClientboundPackets1_19_3.RESPAWN);
+        protocol.appendClientbound(ClientboundPackets1_19_3.RESPAWN, wrapper -> wrapper.user().<ProtocolStorables1_19_4>storables(protocol).setPlayerVehicleTracker(new PlayerVehicleTracker()));
 
         protocol.registerClientbound(ClientboundPackets1_19_3.ENTITY_EVENT, wrapper -> {
             final int entityId = wrapper.read(Types.INT);

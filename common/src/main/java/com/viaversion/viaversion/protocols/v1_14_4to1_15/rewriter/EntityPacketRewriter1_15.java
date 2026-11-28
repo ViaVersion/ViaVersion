@@ -18,7 +18,6 @@
 package com.viaversion.viaversion.protocols.v1_14_4to1_15.rewriter;
 
 import com.viaversion.viaversion.api.Via;
-import com.viaversion.viaversion.api.minecraft.ClientWorld;
 import com.viaversion.viaversion.api.minecraft.entities.EntityType;
 import com.viaversion.viaversion.api.minecraft.entities.EntityTypes1_15;
 import com.viaversion.viaversion.api.minecraft.entitydata.EntityData;
@@ -62,38 +61,20 @@ public class EntityPacketRewriter1_15 extends EntityRewriter<ClientboundPackets1
             }
         });
 
-        protocol.registerClientbound(ClientboundPackets1_14_4.ADD_PLAYER, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.VAR_INT); // 0 - Entity ID
-                map(Types.UUID); // 1 - Player UUID
-                map(Types.DOUBLE); // 2 - X
-                map(Types.DOUBLE); // 3 - Y
-                map(Types.DOUBLE); // 4 - Z
-                map(Types.BYTE); // 5 - Yaw
-                map(Types.BYTE); // 6 - Pitch
+        registerLegacyAddPlayer(ClientboundPackets1_14_4.ADD_PLAYER, null, null);
+        protocol.appendClientbound(ClientboundPackets1_14_4.ADD_PLAYER, wrapper -> {
+            int entityId = wrapper.get(Types.VAR_INT, 0);
+            wrapper.user().getEntityTracker(protocol).addEntity(entityId, EntityTypes1_15.PLAYER);
 
-                handler(wrapper -> {
-                    int entityId = wrapper.get(Types.VAR_INT, 0);
-                    wrapper.user().getEntityTracker(protocol).addEntity(entityId, EntityTypes1_15.PLAYER);
-
-                    sendEntityDataPacket(wrapper, entityId);
-                });
-            }
+            sendEntityDataPacket(wrapper, entityId);
         });
 
         protocol.registerClientbound(ClientboundPackets1_14_4.RESPAWN, new PacketHandlers() {
             @Override
             public void register() {
                 map(Types.INT);
-                handler(wrapper -> {
-                    final ClientWorld clientWorld = wrapper.user().storables(protocol).clientWorld();
-                    int dimensionId = wrapper.get(Types.INT, 0);
-                    if (clientWorld.setEnvironment(dimensionId)) {
-                        tracker(wrapper.user()).clearEntities();
-                    }
-                    wrapper.write(Types.LONG, 0L); // Level Seed
-                });
+                handler(clientWorldTrackerHandler(0, true));
+                create(Types.LONG, 0L); // Level Seed
             }
         });
 
@@ -112,12 +93,7 @@ public class EntityPacketRewriter1_15 extends EntityRewriter<ClientboundPackets1
                 map(Types.BOOLEAN); // 6 - Reduce Debug Info
 
                 handler(wrapper -> wrapper.write(Types.BOOLEAN, !Via.getConfig().is1_15InstantRespawn())); // Show Death Screen
-                handler(wrapper -> {
-                    final int dimension = wrapper.get(Types.INT, 1);
-                    final ClientWorld clientWorld = wrapper.user().storables(protocol).clientWorld();
-
-                    clientWorld.setEnvironment(dimension);
-                });
+                handler(clientWorldTrackerHandler(1, false));
             }
         });
 

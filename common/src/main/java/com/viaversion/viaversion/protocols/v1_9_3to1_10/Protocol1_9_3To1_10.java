@@ -96,13 +96,7 @@ public class Protocol1_9_3To1_10 extends AbstractProtocol<ClientboundPackets1_9_
                 map(Types.INT); // 0 - Entity ID
                 map(Types.UNSIGNED_BYTE); // 1 - Gamemode
                 map(Types.INT); // 2 - Dimension
-
-                handler(wrapper -> {
-                    ClientWorld clientWorld = wrapper.user().storables(Protocol1_9_3To1_10.this).clientWorld();
-
-                    int dimensionId = wrapper.get(Types.INT, 1);
-                    clientWorld.setEnvironment(dimensionId);
-                });
+                handler(entityRewriter.clientWorldTrackerHandler(1, false));
             }
         });
 
@@ -111,13 +105,7 @@ public class Protocol1_9_3To1_10 extends AbstractProtocol<ClientboundPackets1_9_
             @Override
             public void register() {
                 map(Types.INT); // 0 - Dimension ID
-
-                handler(wrapper -> {
-                    ClientWorld clientWorld = wrapper.user().storables(Protocol1_9_3To1_10.this).clientWorld();
-
-                    int dimensionId = wrapper.get(Types.INT, 0);
-                    clientWorld.setEnvironment(dimensionId);
-                });
+                handler(entityRewriter.clientWorldTrackerHandler(0, false));
             }
         });
 

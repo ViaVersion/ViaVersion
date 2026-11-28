@@ -25,7 +25,6 @@ import com.viaversion.viaversion.api.minecraft.entitydata.types.EntityDataTypes1
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.api.type.types.version.VersionedTypes;
-import com.viaversion.viaversion.protocols.v1_20_5to1_21.packet.ClientboundConfigurationPackets1_21;
 import com.viaversion.viaversion.protocols.v1_21_4to1_21_5.packet.ClientboundPacket1_21_5;
 import com.viaversion.viaversion.protocols.v1_21_4to1_21_5.packet.ClientboundPackets1_21_5;
 import com.viaversion.viaversion.protocols.v1_21_4to1_21_5.packet.ServerboundPackets1_21_5;
@@ -42,13 +41,8 @@ public final class EntityPacketRewriter1_21_6 extends EntityRewriter<Clientbound
 
     @Override
     public void registerPackets() {
-        protocol.appendClientbound(ClientboundConfigurationPackets1_21.FINISH_CONFIGURATION, wrapper -> {
-            // send server links dialog as vanilla doesn't show server links by default otherwise
-            final PacketWrapper dialogsPacket = PacketWrapper.create(ClientboundConfigurationPackets1_21.REGISTRY_DATA, wrapper.user());
-            dialogsPacket.write(Types.STRING, "minecraft:dialog");
-            dialogsPacket.write(Types.REGISTRY_ENTRY_ARRAY, new RegistryEntry[]{serverLinksDialog()});
-            dialogsPacket.send(Protocol1_21_5To1_21_6.class);
-        });
+        // send server links dialog as vanilla doesn't show server links by default otherwise
+        protocol.getRegistryDataRewriter().addEntries("dialog", serverLinksDialog());
 
         protocol.appendClientbound(ClientboundPackets1_21_5.RESPAWN, wrapper -> {
             wrapper.user().get(SneakStorage.class).setSneaking(false);

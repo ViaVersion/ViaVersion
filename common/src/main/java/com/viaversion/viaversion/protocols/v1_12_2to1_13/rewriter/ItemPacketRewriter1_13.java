@@ -56,45 +56,10 @@ public class ItemPacketRewriter1_13 extends ItemRewriter<ClientboundPackets1_12_
 
     @Override
     public void registerPackets() {
-        protocol.registerClientbound(ClientboundPackets1_12_1.CONTAINER_SET_SLOT, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.BYTE); // 0 - Window ID
-                map(Types.SHORT); // 1 - Slot ID
-                map(Types.ITEM1_8, Types.ITEM1_13); // 2 - Slot Value
-
-                handler(wrapper -> handleItemToClient(wrapper.user(), wrapper.get(Types.ITEM1_13, 0)));
-            }
-        });
-        protocol.registerClientbound(ClientboundPackets1_12_1.CONTAINER_SET_CONTENT, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.UNSIGNED_BYTE); // 0 - Window ID
-                map(Types.ITEM1_8_SHORT_ARRAY, Types.ITEM1_13_SHORT_ARRAY); // 1 - Window Values
-
-                handler(wrapper -> {
-                    Item[] items = wrapper.get(Types.ITEM1_13_SHORT_ARRAY, 0);
-                    for (Item item : items) {
-                        handleItemToClient(wrapper.user(), item);
-                    }
-                });
-            }
-        });
-        protocol.registerClientbound(ClientboundPackets1_12_1.CONTAINER_SET_DATA, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.UNSIGNED_BYTE); // Window id
-                map(Types.SHORT); // Property
-                map(Types.SHORT); // Value
-
-                handler(wrapper -> {
-                    short property = wrapper.get(Types.SHORT, 0);
-                    if (property >= 4 && property <= 6) { // Enchantment id
-                        wrapper.set(Types.SHORT, 1, (short) protocol.getMappingData().getEnchantmentMappings().getNewId(wrapper.get(Types.SHORT, 1)));
-                    }
-                });
-            }
-        });
+        registerSetSlot(ClientboundPackets1_12_1.CONTAINER_SET_SLOT);
+        registerSetContent(ClientboundPackets1_12_1.CONTAINER_SET_CONTENT);
+        registerContainerSetData(ClientboundPackets1_12_1.CONTAINER_SET_DATA);
+        registerAdvancements(ClientboundPackets1_12_1.UPDATE_ADVANCEMENTS);
 
         // Plugin message Packet -> Trading
         protocol.registerClientbound(ClientboundPackets1_12_1.CUSTOM_PAYLOAD, new PacketHandlers() {
@@ -170,31 +135,8 @@ public class ItemPacketRewriter1_13 extends ItemRewriter<ClientboundPackets1_12_
             }
         });
 
-        protocol.registerClientbound(ClientboundPackets1_12_1.SET_EQUIPPED_ITEM, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.VAR_INT); // 0 - Entity ID
-                map(Types.VAR_INT); // 1 - Slot ID
-                map(Types.ITEM1_8, Types.ITEM1_13); // 2 - Item
-
-                handler(wrapper -> handleItemToClient(wrapper.user(), wrapper.get(Types.ITEM1_13, 0)));
-            }
-        });
-
-
-        protocol.registerServerbound(ServerboundPackets1_13.CONTAINER_CLICK, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.BYTE); // 0 - Window ID
-                map(Types.SHORT); // 1 - Slot
-                map(Types.BYTE); // 2 - Button
-                map(Types.SHORT); // 3 - Action number
-                map(Types.VAR_INT); // 4 - Mode
-                map(Types.ITEM1_13, Types.ITEM1_8); // 5 - Clicked Item
-
-                handler(wrapper -> handleItemToServer(wrapper.user(), wrapper.get(Types.ITEM1_8, 0)));
-            }
-        });
+        registerSetEquippedItem(ClientboundPackets1_12_1.SET_EQUIPPED_ITEM);
+        registerContainerClick(ServerboundPackets1_13.CONTAINER_CLICK);
 
         protocol.registerServerbound(ServerboundPackets1_13.CUSTOM_PAYLOAD, new PacketHandlers() {
             @Override
@@ -228,15 +170,7 @@ public class ItemPacketRewriter1_13 extends ItemRewriter<ClientboundPackets1_12_
             }
         });
 
-        protocol.registerServerbound(ServerboundPackets1_13.SET_CREATIVE_MODE_SLOT, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.SHORT); // 0 - Slot
-                map(Types.ITEM1_13, Types.ITEM1_8); // 1 - Clicked Item
-
-                handler(wrapper -> handleItemToServer(wrapper.user(), wrapper.get(Types.ITEM1_8, 0)));
-            }
-        });
+        registerSetCreativeModeSlot(ServerboundPackets1_13.SET_CREATIVE_MODE_SLOT);
     }
 
     @Override

@@ -18,7 +18,6 @@
 package com.viaversion.viaversion.protocols.v1_21_4to1_21_5.rewriter;
 
 import com.viaversion.nbt.tag.CompoundTag;
-import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.Holder;
 import com.viaversion.viaversion.api.minecraft.RegistryEntry;
 import com.viaversion.viaversion.api.minecraft.WolfVariant;
@@ -28,7 +27,6 @@ import com.viaversion.viaversion.api.minecraft.item.StructuredItem;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.api.type.types.version.VersionedTypes;
-import com.viaversion.viaversion.protocols.v1_20_5to1_21.packet.ClientboundConfigurationPackets1_21;
 import com.viaversion.viaversion.protocols.v1_21_4to1_21_5.Protocol1_21_4To1_21_5;
 import com.viaversion.viaversion.protocols.v1_21_4to1_21_5.packet.ClientboundPackets1_21_5;
 import com.viaversion.viaversion.protocols.v1_21_4to1_21_5.storage.MessageIndexStorage;
@@ -69,21 +67,16 @@ public final class EntityPacketRewriter1_21_5 extends EntityRewriter<Clientbound
             wrapper.write(Types.SHORT, (short) 0);
         });
 
-        protocol.appendClientbound(ClientboundConfigurationPackets1_21.FINISH_CONFIGURATION, wrapper -> {
-            // Old registries, but now also modifiable
-            sendEntityVariants(wrapper.user(), "minecraft:frog_variant", "frog", true, "temperate", "warm", "cold");
-            sendEntityVariants(wrapper.user(), "minecraft:cat_variant", "cat", false, "tabby", "black", "red", "siamese", "british_shorthair", "calico", "persian", "ragdoll", "white", "jellie", "all_black");
-            // New variants
-            sendEntityVariants(wrapper.user(), "minecraft:pig_variant", "pig", true, "temperate");
-            sendEntityVariants(wrapper.user(), "minecraft:cow_variant", "cow", true, "temperate");
-            sendEntityVariants(wrapper.user(), "minecraft:chicken_variant", "chicken", true, "temperate");
+        // Old registries, but now also modifiable
+        addEntityVariants("frog_variant", "frog", true, "temperate", "warm", "cold");
+        addEntityVariants("cat_variant", "cat", false, "tabby", "black", "red", "siamese", "british_shorthair", "calico", "persian", "ragdoll", "white", "jellie", "all_black");
+        // New variants
+        addEntityVariants("pig_variant", "pig", true, "temperate");
+        addEntityVariants("cow_variant", "cow", true, "temperate");
+        addEntityVariants("chicken_variant", "chicken", true, "temperate");
 
-            // Wolf sound variants
-            final PacketWrapper wolfSoundVariantsPacket = PacketWrapper.create(ClientboundConfigurationPackets1_21.REGISTRY_DATA, wrapper.user());
-            wolfSoundVariantsPacket.write(Types.STRING, "minecraft:wolf_sound_variant");
-            wolfSoundVariantsPacket.write(Types.REGISTRY_ENTRY_ARRAY, new RegistryEntry[]{wolfSoundVariant()});
-            wolfSoundVariantsPacket.send(Protocol1_21_4To1_21_5.class);
-        });
+        // Wolf sound variants
+        protocol.getRegistryDataRewriter().addEntries("wolf_sound_variant", wolfSoundVariant());
 
         protocol.appendClientbound(ClientboundPackets1_21_2.LOGIN, wrapper -> {
             wrapper.user().get(MessageIndexStorage.class).setIndex(0);
@@ -178,10 +171,7 @@ public final class EntityPacketRewriter1_21_5 extends EntityRewriter<Clientbound
         };
     }
 
-    private void sendEntityVariants(final UserConnection connection, final String key, final String entityName, final boolean suffixedWithOwnName, final String... entryKeys) {
-        final PacketWrapper variantsPacket = PacketWrapper.create(ClientboundConfigurationPackets1_21.REGISTRY_DATA, connection);
-        variantsPacket.write(Types.STRING, key);
-
+    private void addEntityVariants(final String key, final String entityName, final boolean suffixedWithOwnName, final String... entryKeys) {
         final RegistryEntry[] entries = new RegistryEntry[entryKeys.length];
         for (int i = 0; i < entryKeys.length; i++) {
             final CompoundTag tag = new CompoundTag();
@@ -193,9 +183,7 @@ public final class EntityPacketRewriter1_21_5 extends EntityRewriter<Clientbound
             tag.putString("asset_id", assetId);
             entries[i] = new RegistryEntry(entryKeys[i], tag);
         }
-
-        variantsPacket.write(Types.REGISTRY_ENTRY_ARRAY, entries);
-        variantsPacket.send(Protocol1_21_4To1_21_5.class);
+        protocol.getRegistryDataRewriter().addEntries(key, entries);
     }
 
     @Override
