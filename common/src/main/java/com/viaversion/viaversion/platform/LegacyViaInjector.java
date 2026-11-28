@@ -17,13 +17,12 @@
  */
 package com.viaversion.viaversion.platform;
 
+import com.google.common.collect.ForwardingList;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.viaversion.viaversion.api.Via;
 import com.viaversion.viaversion.api.platform.ViaInjector;
-import com.viaversion.viaversion.util.Pair;
 import com.viaversion.viaversion.util.ReflectionUtil;
-import com.viaversion.viaversion.util.SynchronizedListWrapper;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelHandler;
@@ -31,13 +30,15 @@ import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelPipeline;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.logging.Level;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 public abstract class LegacyViaInjector implements ViaInjector {
     protected final List<ChannelFuture> injectedFutures = new ArrayList<>();
-    protected final List<Pair<Field, Object>> injectedLists = new ArrayList<>();
+    protected final List<InjectedList> injectedLists = new ArrayList<>();
 
     @Override
     public void inject() throws ReflectiveOperationException {
@@ -54,15 +55,8 @@ public abstract class LegacyViaInjector implements ViaInjector {
             }
 
             field.setAccessible(true);
-            List<ChannelFuture> list = (List<ChannelFuture>) field.get(connection);
-            List<ChannelFuture> wrappedList = new SynchronizedListWrapper(list, o -> {
-                // Inject newly added entries
-                try {
-                    injectChannelFuture((ChannelFuture) o);
-                } catch (ReflectiveOperationException e) {
-                    throw new RuntimeException(e);
-                }
-            });
+            final List<ChannelFuture> list = (List<ChannelFuture>) field.get(connection);
+            final List<ChannelFuture> wrappedList = Collections.synchronizedList(new InjectingList(list));
 
             // Synchronize over original list before setting the field
             synchronized (list) {
@@ -74,7 +68,15 @@ public abstract class LegacyViaInjector implements ViaInjector {
                 field.set(connection, wrappedList);
             }
 
-            injectedLists.add(new Pair<>(field, connection));
+            injectedLists.add(new InjectedList(field, connection, list, wrappedList));
+        }
+    }
+
+    private void injectNewChannelFuture(final ChannelFuture future) {
+        try {
+            injectChannelFuture(future);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
         }
     }
 
@@ -148,14 +150,11 @@ public abstract class LegacyViaInjector implements ViaInjector {
 
         injectedFutures.clear();
 
-        for (Pair<Field, Object> pair : injectedLists) {
+        for (InjectedList injectedList : injectedLists) {
             try {
-                Field field = pair.key();
-                Object o = field.get(pair.value());
-                if (o instanceof SynchronizedListWrapper) {
-                    List<ChannelFuture> originalList = ((SynchronizedListWrapper) o).originalList();
-                    synchronized (originalList) {
-                        field.set(pair.value(), originalList);
+                if (injectedList.field().get(injectedList.owner()) == injectedList.wrapped()) {
+                    synchronized (injectedList.original()) {
+                        injectedList.field().set(injectedList.owner(), injectedList.original());
                     }
                 }
             } catch (ReflectiveOperationException e) {
@@ -216,14 +215,14 @@ public abstract class LegacyViaInjector implements ViaInjector {
         JsonObject wrappedLists = new JsonObject();
         JsonObject currentLists = new JsonObject();
         try {
-            for (Pair<Field, Object> pair : injectedLists) {
-                Field field = pair.key();
-                Object list = field.get(pair.value());
+            for (InjectedList injectedList : injectedLists) {
+                Field field = injectedList.field();
+                Object list = field.get(injectedList.owner());
                 // Note down the current value (could be overridden by another plugin)
                 currentLists.addProperty(field.getName(), list.getClass().getName());
                 // Also, if it's not overridden we can display what's inside our list (possibly another plugin)
-                if (list instanceof SynchronizedListWrapper<?> wrapper) {
-                    wrappedLists.addProperty(field.getName(), wrapper.originalList().getClass().getName());
+                if (list == injectedList.wrapped()) {
+                    wrappedLists.addProperty(field.getName(), injectedList.original().getClass().getName());
                 }
             }
             data.add("wrappedLists", wrappedLists);
@@ -257,4 +256,42 @@ public abstract class LegacyViaInjector implements ViaInjector {
      * @throws ReflectiveOperationException during reflective operation
      */
     protected abstract void blame(ChannelHandler bootstrapAcceptor) throws ReflectiveOperationException;
+
+    protected record InjectedList(Field field, Object owner, List<ChannelFuture> original, List<ChannelFuture> wrapped) {
+    }
+
+    private final class InjectingList extends ForwardingList<ChannelFuture> {
+        private final List<ChannelFuture> list;
+
+        private InjectingList(final List<ChannelFuture> list) {
+            this.list = list;
+        }
+
+        @Override
+        protected List<ChannelFuture> delegate() {
+            return list;
+        }
+
+        @Override
+        public boolean add(final ChannelFuture future) {
+            injectNewChannelFuture(future);
+            return super.add(future);
+        }
+
+        @Override
+        public boolean addAll(final Collection<? extends ChannelFuture> collection) {
+            for (final ChannelFuture future : collection) {
+                injectNewChannelFuture(future);
+            }
+            return super.addAll(collection);
+        }
+
+        @Override
+        public boolean addAll(final int index, final Collection<? extends ChannelFuture> collection) {
+            for (final ChannelFuture future : collection) {
+                injectNewChannelFuture(future);
+            }
+            return super.addAll(index, collection);
+        }
+    }
 }
