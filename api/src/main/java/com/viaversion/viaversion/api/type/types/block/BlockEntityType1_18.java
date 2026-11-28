@@ -30,9 +30,15 @@ import com.viaversion.viaversion.api.type.Types;
 import io.netty.buffer.ByteBuf;
 
 public class BlockEntityType1_18 extends Type<BlockEntity> {
+    private final Type<CompoundTag> tagType;
 
     public BlockEntityType1_18() {
+        this(Types.NAMED_COMPOUND_TAG);
+    }
+
+    protected BlockEntityType1_18(final Type<CompoundTag> tagType) {
         super(BlockEntity.class);
+        this.tagType = tagType;
     }
 
     @Override
@@ -40,7 +46,7 @@ public class BlockEntityType1_18 extends Type<BlockEntity> {
         final byte xz = buffer.readByte();
         final short y = buffer.readShort();
         final int typeId = Types.VAR_INT.readPrimitive(buffer);
-        final CompoundTag tag = Types.NAMED_COMPOUND_TAG.read(buffer);
+        final CompoundTag tag = tagType.read(buffer);
         return new BlockEntityImpl(xz, y, typeId, tag);
     }
 
@@ -49,6 +55,6 @@ public class BlockEntityType1_18 extends Type<BlockEntity> {
         buffer.writeByte(entity.packedXZ());
         buffer.writeShort(entity.y());
         Types.VAR_INT.writePrimitive(buffer, entity.typeId());
-        Types.NAMED_COMPOUND_TAG.write(buffer, entity.tag());
+        tagType.write(buffer, entity.tag());
     }
 }

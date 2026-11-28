@@ -30,9 +30,15 @@ import io.netty.buffer.ByteBuf;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 public class ItemType1_8 extends Type<Item> {
+    private final boolean hasData;
 
     public ItemType1_8() {
+        this(true);
+    }
+
+    protected ItemType1_8(final boolean hasData) {
         super(Item.class);
+        this.hasData = hasData;
     }
 
     @Override
@@ -44,7 +50,9 @@ public class ItemType1_8 extends Type<Item> {
             Item item = new DataItem();
             item.setIdentifier(id);
             item.setAmount(buffer.readByte());
-            item.setData(buffer.readShort());
+            if (hasData) {
+                item.setData(buffer.readShort());
+            }
             item.setTag(Types.NAMED_COMPOUND_TAG.read(buffer));
             return item;
         }
@@ -57,7 +65,9 @@ public class ItemType1_8 extends Type<Item> {
         } else {
             buffer.writeShort(object.identifier());
             buffer.writeByte(object.amount());
-            buffer.writeShort(object.data());
+            if (hasData) {
+                buffer.writeShort(object.data());
+            }
             Types.NAMED_COMPOUND_TAG.write(buffer, object.tag());
         }
     }

@@ -231,10 +231,7 @@ public enum EntityTypes1_16_2 implements EntityType {
 
     @Override
     public int getId() {
-        if (id == -1) {
-            throw new IllegalStateException("Ids have not been initialized yet (type " + name() + ")");
-        }
-        return id;
+        return EntityTypeUtil.checkInitialized(this, id);
     }
 
     @Override

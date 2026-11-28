@@ -22,6 +22,7 @@
  */
 package com.viaversion.viaversion.api.type.types.item;
 
+import com.viaversion.nbt.tag.CompoundTag;
 import com.viaversion.viaversion.api.minecraft.item.DataItem;
 import com.viaversion.viaversion.api.minecraft.item.Item;
 import com.viaversion.viaversion.api.type.Type;
@@ -30,33 +31,39 @@ import io.netty.buffer.ByteBuf;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 public class ItemType1_13_2 extends Type<Item> {
+    private final Type<CompoundTag> tagType;
+
     public ItemType1_13_2() {
+        this(Types.NAMED_COMPOUND_TAG);
+    }
+
+    protected ItemType1_13_2(final Type<CompoundTag> tagType) {
         super(Item.class);
+        this.tagType = tagType;
     }
 
     @Override
-    public @Nullable Item read(ByteBuf buffer) {
-        boolean present = buffer.readBoolean();
-        if (!present) {
+    public @Nullable Item read(final ByteBuf buffer) {
+        if (!buffer.readBoolean()) {
             return null;
-        } else {
-            Item item = new DataItem();
-            item.setIdentifier(Types.VAR_INT.readPrimitive(buffer));
-            item.setAmount(buffer.readByte());
-            item.setTag(Types.NAMED_COMPOUND_TAG.read(buffer));
-            return item;
         }
+
+        final Item item = new DataItem();
+        item.setIdentifier(Types.VAR_INT.readPrimitive(buffer));
+        item.setAmount(buffer.readByte());
+        item.setTag(tagType.read(buffer));
+        return item;
     }
 
     @Override
-    public void write(ByteBuf buffer, @Nullable Item object) {
+    public void write(final ByteBuf buffer, @Nullable final Item object) {
         if (object == null) {
             buffer.writeBoolean(false);
         } else {
             buffer.writeBoolean(true);
             Types.VAR_INT.writePrimitive(buffer, object.identifier());
             buffer.writeByte(object.amount());
-            Types.NAMED_COMPOUND_TAG.write(buffer, object.tag());
+            tagType.write(buffer, object.tag());
         }
     }
 }

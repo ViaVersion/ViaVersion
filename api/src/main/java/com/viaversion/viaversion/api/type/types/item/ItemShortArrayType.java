@@ -23,26 +23,33 @@
 package com.viaversion.viaversion.api.type.types.item;
 
 import com.viaversion.viaversion.api.minecraft.item.Item;
+import com.viaversion.viaversion.api.type.Type;
 import com.viaversion.viaversion.api.type.Types;
 import io.netty.buffer.ByteBuf;
 
-public class ItemShortArrayType1_13_2 extends BaseItemArrayType {
+public class ItemShortArrayType extends BaseItemArrayType {
+    private final Type<Item> itemType;
+
+    public ItemShortArrayType(final Type<Item> itemType) {
+        super(itemType.getTypeName() + " Short Array");
+        this.itemType = itemType;
+    }
 
     @Override
-    public Item[] read(ByteBuf buffer) {
-        int amount = Types.SHORT.readPrimitive(buffer);
-        Item[] array = new Item[amount];
+    public Item[] read(final ByteBuf buffer) {
+        final int amount = Types.SHORT.readPrimitive(buffer);
+        final Item[] array = new Item[amount];
         for (int i = 0; i < amount; i++) {
-            array[i] = Types.ITEM1_13_2.read(buffer);
+            array[i] = itemType.read(buffer);
         }
         return array;
     }
 
     @Override
-    public void write(ByteBuf buffer, Item[] object) {
+    public void write(final ByteBuf buffer, final Item[] object) {
         Types.SHORT.writePrimitive(buffer, (short) object.length);
-        for (Item o : object) {
-            Types.ITEM1_13_2.write(buffer, o);
+        for (final Item item : object) {
+            itemType.write(buffer, item);
         }
     }
 }

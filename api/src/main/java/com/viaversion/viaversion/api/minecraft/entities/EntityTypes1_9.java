@@ -22,8 +22,8 @@
  */
 package com.viaversion.viaversion.api.minecraft.entities;
 
+import com.viaversion.viaversion.util.EntityTypeUtil;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 
 public class EntityTypes1_9 {
 
@@ -142,7 +142,7 @@ public class EntityTypes1_9 {
         SPIDER(52, ABSTRACT_MONSTER),
         CAVE_SPIDER(59, SPIDER);
 
-        private static final Int2ObjectMap<EntityType> TYPES;
+        private static final Int2ObjectMap<EntityType> TYPES = EntityTypeUtil.createIdMap(values());
 
         private final int id;
         private final EntityType parent;
@@ -182,19 +182,8 @@ public class EntityTypes1_9 {
             return id == -1;
         }
 
-        static {
-            final EntityType[] values = EntityType.values();
-            TYPES = new Int2ObjectOpenHashMap<>(values.length);
-            for (EntityType type : values) {
-                TYPES.put(type.id, type);
-            }
-        }
-
         public static EntityType findById(final int id) {
-            if (id == -1) {
-                return null;
-            }
-            return TYPES.get(id);
+            return EntityTypeUtil.findById(TYPES, id);
         }
     }
 
@@ -231,17 +220,11 @@ public class EntityTypes1_9 {
         SPECTRAL_ARROW(91, EntityType.SPECTRAL_ARROW),
         DRAGON_FIREBALL(93, EntityType.DRAGON_FIREBALL);
 
-        private static final Int2ObjectMap<Int2ObjectMap<ObjectType>> TYPES = new Int2ObjectOpenHashMap<>();
+        private static final Int2ObjectMap<Int2ObjectMap<ObjectType>> TYPES = EntityTypeUtil.createObjectTypeMap(values());
 
         private final int id;
         private final int data;
         private final EntityType type;
-
-        static {
-            for (ObjectType type : ObjectType.values()) {
-                TYPES.computeIfAbsent(type.id, k -> new Int2ObjectOpenHashMap<>()).put(type.data, type);
-            }
-        }
 
         ObjectType(int id, EntityType type) {
             this(id, 0, type);
@@ -269,13 +252,7 @@ public class EntityTypes1_9 {
         }
 
         public static ObjectType findById(final int id, final int data) {
-            final Int2ObjectMap<ObjectType> types = TYPES.get(id);
-            if (types == null) {
-                return null;
-            }
-
-            final ObjectType type = types.get(data);
-            return type != null ? type : types.get(0);
+            return EntityTypeUtil.findObjectType(TYPES, id, data);
         }
 
         public static EntityType getEntityType(final int id, final int data) {

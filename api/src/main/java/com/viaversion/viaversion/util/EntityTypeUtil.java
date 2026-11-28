@@ -26,10 +26,14 @@ import com.google.common.base.Preconditions;
 import com.viaversion.viaversion.api.Via;
 import com.viaversion.viaversion.api.data.FullMappings;
 import com.viaversion.viaversion.api.minecraft.entities.EntityType;
+import com.viaversion.viaversion.api.minecraft.entities.ObjectType;
 import com.viaversion.viaversion.api.protocol.Protocol;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 public final class EntityTypeUtil {
 
@@ -106,6 +110,83 @@ public final class EntityTypeUtil {
             return fallback;
         }
         return type;
+    }
+
+    /**
+     * Returns the given id, throwing if the entity type's ids have not been initialized yet.
+     *
+     * @param type entity type
+     * @param id   entity type id, -1 if not initialized
+     * @return the given id
+     * @throws IllegalStateException if the id has not been initialized
+     */
+    public static int checkInitialized(final EntityType type, final int id) {
+        if (id == -1) {
+            throw new IllegalStateException("Ids have not been initialized yet (type " + type.name() + ")");
+        }
+        return id;
+    }
+
+    /**
+     * Returns a map of entity types by their hardcoded id, used by legacy entity types.
+     *
+     * @param values entity types
+     * @param <T>    entity type
+     * @return map of entity types by id
+     */
+    public static <T extends EntityType> Int2ObjectMap<T> createIdMap(final T[] values) {
+        final Int2ObjectMap<T> types = new Int2ObjectOpenHashMap<>(values.length);
+        for (final T type : values) {
+            types.put(type.getId(), type);
+        }
+        return types;
+    }
+
+    /**
+     * Returns the entity type by id from a map created by {@link #createIdMap(EntityType[])}.
+     *
+     * @param types map of entity types by id
+     * @param id    entity type id
+     * @param <T>   entity type
+     * @return entity type, or null if not found or abstract
+     */
+    public static <T extends EntityType> @Nullable T findById(final Int2ObjectMap<T> types, final int id) {
+        return id == -1 ? null : types.get(id);
+    }
+
+    /**
+     * Returns a map of object types by their id and data, used by legacy object types.
+     *
+     * @param values object types
+     * @param <T>    object type
+     * @return map of object types by id and data
+     */
+    public static <T extends ObjectType> Int2ObjectMap<Int2ObjectMap<T>> createObjectTypeMap(final T[] values) {
+        final Int2ObjectMap<Int2ObjectMap<T>> types = new Int2ObjectOpenHashMap<>();
+        for (final T type : values) {
+            types.computeIfAbsent(type.getId(), k -> new Int2ObjectOpenHashMap<>()).put(type.getData(), type);
+        }
+        return types;
+    }
+
+    /**
+     * Returns the object type by id and data from a map created by {@link #createObjectTypeMap(ObjectType[])},
+     * falling back to the object type with data 0 if there is none with the given data.
+     *
+     * @param types map of object types by id and data
+     * @param id    object type id
+     * @param data  object data
+     * @param <T>   object type
+     * @return object type, or null if not found
+     */
+    public static <T extends ObjectType> @Nullable T findObjectType(final Int2ObjectMap<Int2ObjectMap<T>> types, final int id, final int data) {
+        final Int2ObjectMap<T> dataTypes = types.get(id);
+        if (dataTypes == null) {
+            return null;
+        }
+
+        final T type = dataTypes.get(data);
+        return type != null ? type : dataTypes.get(0);
     }
 
     @FunctionalInterface
