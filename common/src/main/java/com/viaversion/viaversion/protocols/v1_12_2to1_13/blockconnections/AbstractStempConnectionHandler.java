@@ -22,9 +22,8 @@ import com.viaversion.viaversion.api.minecraft.BlockFace;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
-import java.util.EnumMap;
+import java.util.Arrays;
 import java.util.Locale;
-import java.util.Map;
 
 public abstract class AbstractStempConnectionHandler implements ConnectionHandler {
     private static final BlockFace[] BLOCK_FACES = {BlockFace.EAST, BlockFace.NORTH, BlockFace.SOUTH, BlockFace.WEST};
@@ -32,10 +31,11 @@ public abstract class AbstractStempConnectionHandler implements ConnectionHandle
     private final IntSet blockId = new IntOpenHashSet();
     private final int baseStateId;
 
-    private final Map<BlockFace, Integer> stemps = new EnumMap<>(BlockFace.class);
+    private final int[] stemps = new int[BlockFace.values().length]; // Attached stem state by face ordinal
 
     protected AbstractStempConnectionHandler(String baseStateId) {
         this.baseStateId = ConnectionData.getId(baseStateId);
+        Arrays.fill(stemps, this.baseStateId);
     }
 
     ConnectionData.ConnectorInitAction getInitAction(final String blockId, final String toKey) {
@@ -49,7 +49,7 @@ public abstract class AbstractStempConnectionHandler implements ConnectionHandle
             }
             if (blockData.getMinecraftKey().equals(toKey)) {
                 String facing = blockData.getValue("facing").toUpperCase(Locale.ROOT);
-                stemps.put(BlockFace.valueOf(facing), blockData.getSavedBlockStateId());
+                stemps[BlockFace.valueOf(facing).ordinal()] = blockData.getSavedBlockStateId();
             }
         };
     }
@@ -61,7 +61,7 @@ public abstract class AbstractStempConnectionHandler implements ConnectionHandle
         }
         for (BlockFace blockFace : BLOCK_FACES) {
             if (blockId.contains(getBlockData(user, position.getRelative(blockFace)))) {
-                return stemps.get(blockFace);
+                return stemps[blockFace.ordinal()];
             }
         }
         return baseStateId;

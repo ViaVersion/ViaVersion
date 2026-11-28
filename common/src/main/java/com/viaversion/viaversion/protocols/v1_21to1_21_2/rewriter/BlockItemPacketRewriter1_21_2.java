@@ -246,7 +246,7 @@ public final class BlockItemPacketRewriter1_21_2 extends StructuredItemRewriter<
                 wrapper.write(VersionedTypes.V1_21_2.particle, smallExplosionParticle);
             }
 
-            protocol.getSoundRewriter().soundHolderHandler().handle(wrapper);
+            protocol.getSoundRewriter().handleSoundHolder(wrapper);
         });
 
         protocol.registerClientbound(ClientboundPackets1_21.UPDATE_RECIPES, wrapper -> {

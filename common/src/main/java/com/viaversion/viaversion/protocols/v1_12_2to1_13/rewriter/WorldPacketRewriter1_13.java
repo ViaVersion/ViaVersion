@@ -351,59 +351,39 @@ public class WorldPacketRewriter1_13 {
                     blocks.setIdByIndex(p, newId);
                 }
 
-                storage:
-                {
-                    if (chunk.isFullChunk()) {
-                        boolean willSave = false;
-                        for (int p = 0; p < blocks.size(); p++) {
-                            if (storage.isWelcome(blocks.idByIndex(p))) {
-                                willSave = true;
-                                break;
-                            }
-                        }
-                        if (!willSave) break storage;
-                    }
+                final int chunkX = chunk.getX() << 4;
+                final int sectionY = s << 4;
+                final int chunkZ = chunk.getZ() << 4;
+                if (chunk.isFullChunk()) {
+                    blocks.forEachMatchingCoordinate(storage::isWelcome, idx -> storage.store(
+                        new BlockPosition(ChunkSection.xFromIndex(idx) + chunkX, ChunkSection.yFromIndex(idx) + sectionY, ChunkSection.zFromIndex(idx) + chunkZ),
+                        blocks.idAt(idx)
+                    ));
+                } else {
                     for (int idx = 0; idx < ChunkSection.SIZE; idx++) {
                         int id = blocks.idAt(idx);
-                        BlockPosition position = new BlockPosition(ChunkSection.xFromIndex(idx) + (chunk.getX() << 4), ChunkSection.yFromIndex(idx) + (s << 4), ChunkSection.zFromIndex(idx) + (chunk.getZ() << 4));
+                        BlockPosition position = new BlockPosition(ChunkSection.xFromIndex(idx) + chunkX, ChunkSection.yFromIndex(idx) + sectionY, ChunkSection.zFromIndex(idx) + chunkZ);
                         if (storage.isWelcome(id)) {
                             storage.store(position, id);
-                        } else if (!chunk.isFullChunk()) { // Update
+                        } else { // Update
                             storage.remove(position);
                         }
                     }
                 }
 
-                save_connections:
-                {
-                    if (!Via.getConfig().isServersideBlockConnections() || !ConnectionData.needStoreBlocks()) {
-                        break save_connections;
-                    }
-
+                if (Via.getConfig().isServersideBlockConnections() && ConnectionData.needStoreBlocks()) {
                     if (!chunk.isFullChunk()) { // Update
                         ConnectionData.blockConnectionProvider.unloadChunkSection(wrapper.user(), chunk.getX(), s, chunk.getZ());
                     }
 
-                    boolean willSave = false;
-                    for (int p = 0; p < blocks.size(); p++) {
-                        if (ConnectionData.isWelcome(blocks.idByIndex(p))) {
-                            willSave = true;
-                            break;
-                        }
-                    }
-                    if (!willSave) {
-                        break save_connections;
-                    }
-
-                    for (int idx = 0; idx < ChunkSection.SIZE; idx++) {
-                        int id = blocks.idAt(idx);
-                        if (ConnectionData.isWelcome(id)) {
-                            int globalX = ChunkSection.xFromIndex(idx) + (chunk.getX() << 4);
-                            int globalY = ChunkSection.yFromIndex(idx) + (s << 4);
-                            int globalZ = ChunkSection.zFromIndex(idx) + (chunk.getZ() << 4);
-                            ConnectionData.blockConnectionProvider.storeBlock(wrapper.user(), globalX, globalY, globalZ, id);
-                        }
-                    }
+                    final UserConnection connection = wrapper.user();
+                    blocks.forEachMatchingCoordinate(ConnectionData::isWelcome, idx -> ConnectionData.blockConnectionProvider.storeBlock(
+                        connection,
+                        ChunkSection.xFromIndex(idx) + chunkX,
+                        ChunkSection.yFromIndex(idx) + sectionY,
+                        ChunkSection.zFromIndex(idx) + chunkZ,
+                        blocks.idAt(idx)
+                    ));
                 }
             }
 

@@ -169,7 +169,7 @@ public class ParticleRewriter<C extends ClientboundPacketType> implements com.vi
             rewriteParticle(wrapper.user(), smallExplosionParticle);
             rewriteParticle(wrapper.user(), largeExplosionParticle);
 
-            soundRewriter.soundHolderHandler().handle(wrapper);
+            soundRewriter.handleSoundHolder(wrapper);
         });
     }
 
@@ -186,7 +186,7 @@ public class ParticleRewriter<C extends ClientboundPacketType> implements com.vi
             }
 
             passthroughParticle(wrapper); // Explosion particle
-            soundRewriter.soundHolderHandler().handle(wrapper);
+            soundRewriter.handleSoundHolder(wrapper);
         });
     }
 
@@ -205,7 +205,7 @@ public class ParticleRewriter<C extends ClientboundPacketType> implements com.vi
             }
 
             passthroughParticle(wrapper); // Explosion particle
-            soundRewriter.soundHolderHandler().handle(wrapper);
+            soundRewriter.handleSoundHolder(wrapper);
 
             final int blockParticles = wrapper.passthrough(Types.VAR_INT);
             for (int i = 0; i < blockParticles; i++) {

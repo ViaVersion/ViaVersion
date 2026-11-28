@@ -394,7 +394,7 @@ public class RegistryDataRewriter implements com.viaversion.viaversion.api.rewri
 
             final StringTag ingredientTag = ((CompoundTag) entry.tag()).getStringTag("ingredient");
             if (ingredientTag == null) {
-                return;
+                continue;
             }
 
             updateItem(ingredientTag);
@@ -791,7 +791,8 @@ public class RegistryDataRewriter implements com.viaversion.viaversion.api.rewri
         final RegistryEntry[] entries = new RegistryEntry[tag.size()];
         int index = 0;
         for (final Map.Entry<String, Tag> entry : tag.entrySet()) {
-            entries[index++] = new RegistryEntry(entry.getKey(), entry.getValue());
+            // Copy, as the tag is usually shared mapping data and may be modified by later protocols
+            entries[index++] = new RegistryEntry(entry.getKey(), entry.getValue().copy());
         }
         return entries;
     }

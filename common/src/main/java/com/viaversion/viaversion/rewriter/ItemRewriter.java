@@ -61,9 +61,11 @@ public class ItemRewriter<C extends ClientboundPacketType, S extends Serverbound
     private final Type<Item> mappedItemCostType;
     private final Type<Item> optionalItemCostType;
     private final Type<Item> mappedOptionalItemCostType;
+    private final String nbtTagName;
 
     public ItemRewriter(T protocol) {
         super(protocol);
+        this.nbtTagName = "VV|" + protocol.getClass().getSimpleName();
         final VersionedTypesHolder types = protocol.types();
         final VersionedTypesHolder mappedTypes = protocol.mappedTypes();
         this.itemType = types.item();
@@ -80,12 +82,14 @@ public class ItemRewriter<C extends ClientboundPacketType, S extends Serverbound
 
     public ItemRewriter(T protocol, Type<Item> itemType, Type<Item[]> itemArrayType, Type<Item> mappedItemType, Type<Item[]> mappedItemArrayType) {
         super(protocol);
+        this.nbtTagName = "VV|" + protocol.getClass().getSimpleName();
         this.itemType = itemType;
         this.itemArrayType = itemArrayType;
         this.mappedItemType = mappedItemType;
         this.mappedItemArrayType = mappedItemArrayType;
-        this.itemTemplateType = null;
-        this.mappedItemTemplateType = null;
+        // Separate item template types were added in 26.1
+        this.itemTemplateType = itemType;
+        this.mappedItemTemplateType = mappedItemType;
         this.itemCostType = null;
         this.mappedItemCostType = null;
         this.optionalItemCostType = null;
@@ -743,5 +747,10 @@ public class ItemRewriter<C extends ClientboundPacketType, S extends Serverbound
     @Override
     public Type<Item> mappedItemTemplateType() {
         return mappedItemTemplateType;
+    }
+
+    @Override
+    public String nbtTagName() {
+        return nbtTagName;
     }
 }

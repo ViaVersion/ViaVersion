@@ -296,8 +296,8 @@ public final class EntityPacketRewriter1_20_5 extends EntityRewriter<Clientbound
             final DimensionData data = tracker(wrapper.user()).dimensionData(dimensionKey);
             wrapper.write(Types.VAR_INT, data.id());
 
-            wrapper.passthrough(Types.STRING); // World
-            worldDataTrackerHandlerByKey1_20_5(0).handle(wrapper); // Tracks world height and name for chunk data and entity (un)tracking
+            final String world = wrapper.passthrough(Types.STRING);
+            trackWorldDataByKey1_20_5(wrapper.user(), data.id(), world); // Tracks world height and name for chunk data and entity (un)tracking
             wrapper.passthrough(Types.LONG); // Seed
 
             final byte gamemode = wrapper.passthrough(Types.BYTE);

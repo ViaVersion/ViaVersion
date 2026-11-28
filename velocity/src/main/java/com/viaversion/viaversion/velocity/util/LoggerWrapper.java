@@ -32,7 +32,11 @@ public class LoggerWrapper extends java.util.logging.Logger {
 
     @Override
     public void log(LogRecord record) {
-        log(record.getLevel(), record.getMessage());
+        if (record.getThrown() != null) {
+            log(record.getLevel(), record.getMessage(), record.getThrown());
+        } else {
+            log(record.getLevel(), record.getMessage());
+        }
     }
 
     @Override

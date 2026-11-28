@@ -116,7 +116,7 @@ public final class Protocol1_21_7To1_21_9 extends AbstractProtocol<ClientboundPa
             }
 
             particleRewriter.passthroughParticle(wrapper); // Explosion particle
-            soundRewriter.soundHolderHandler().handle(wrapper);
+            soundRewriter.handleSoundHolder(wrapper);
 
             wrapper.write(Types.VAR_INT, 0); // Number of block particles
         });

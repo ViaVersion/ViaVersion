@@ -222,7 +222,7 @@ public class EntityTypes1_13 {
 
         @Override
         public boolean isAbstractType() {
-            return id != -1;
+            return id == -1;
         }
 
         static {

@@ -67,7 +67,6 @@ import com.viaversion.viaversion.rewriter.block.BlockRewriter1_21_5;
 import com.viaversion.viaversion.rewriter.text.NBTComponentRewriter;
 import com.viaversion.viaversion.util.Key;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import org.checkerframework.checker.nullness.qual.Nullable;
@@ -106,12 +105,7 @@ public final class Protocol1_21_9To1_21_11 extends AbstractProtocol<ClientboundP
 
             final PacketWrapper timelinePacket = wrapper.create(ClientboundConfigurationPackets1_21_9.REGISTRY_DATA);
             timelinePacket.write(Types.STRING, "timeline");
-            final RegistryEntry[] timelineEntries = new RegistryEntry[MAPPINGS.timelineRegistry().size()];
-            int index = 0;
-            for (final Map.Entry<String, Tag> entry : MAPPINGS.timelineRegistry().entrySet()) {
-                timelineEntries[index++] = new RegistryEntry(entry.getKey(), entry.getValue());
-            }
-            timelinePacket.write(Types.REGISTRY_ENTRY_ARRAY, timelineEntries);
+            timelinePacket.write(Types.REGISTRY_ENTRY_ARRAY, registryDataRewriter.entriesFromTag(MAPPINGS.timelineRegistry()));
             timelinePacket.send(Protocol1_21_9To1_21_11.class);
         });
 

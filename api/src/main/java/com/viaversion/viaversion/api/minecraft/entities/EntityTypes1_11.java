@@ -205,7 +205,7 @@ public class EntityTypes1_11 {
 
         @Override
         public boolean isAbstractType() {
-            return id != -1;
+            return id == -1;
         }
 
         static {

@@ -385,7 +385,7 @@ public class WorldPacketRewriter1_14 {
 
         if (skyLight != 0) {
             if (!section.getLight().hasSkyLight()) {
-                byte[] newSkyLight = new byte[2028];
+                byte[] newSkyLight = new byte[2048];
                 section.getLight().setSkyLight(newSkyLight);
             }
 

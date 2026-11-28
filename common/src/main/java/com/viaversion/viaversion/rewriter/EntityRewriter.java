@@ -292,10 +292,10 @@ public abstract class EntityRewriter<C extends ClientboundPacketType, T extends 
 
     public void registerTracker(C packetType) {
         protocol.registerClientbound(packetType, wrapper -> {
-            wrapper.passthrough(Types.VAR_INT); // Entity ID
+            final int entityId = wrapper.passthrough(Types.VAR_INT);
             wrapper.passthrough(Types.UUID); // Entity UUID
-            wrapper.passthrough(Types.VAR_INT); // Entity Type
-            trackerHandler().handle(wrapper);
+            final int type = wrapper.passthrough(Types.VAR_INT);
+            trackAndRewrite(wrapper, type, entityId);
         });
     }
 

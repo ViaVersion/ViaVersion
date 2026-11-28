@@ -44,7 +44,7 @@ public final class BlockEntityMappings1_18 {
 
     public static int newId(final int id) {
         final int newId;
-        if (id < 0 || id > IDS.length || (newId = IDS[id]) == -1) {
+        if (id < 0 || id >= IDS.length || (newId = IDS[id]) == -1) {
             Protocol1_17_1To1_18.LOGGER.warning("Received out of bounds block entity id: " + id);
             return -1;
         }
