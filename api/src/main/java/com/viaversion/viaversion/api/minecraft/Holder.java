@@ -37,6 +37,10 @@ public interface Holder<T> {
      * @throws IllegalArgumentException if the id is negative
      */
     static <T> Holder<T> of(final int id) {
+        if (id >= 0 && id < IdHolder.CACHE_SIZE) {
+            //noinspection unchecked
+            return (Holder<T>) IdHolder.CACHE[id];
+        }
         return new IdHolder<>(id);
     }
 

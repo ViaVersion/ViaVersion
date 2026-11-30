@@ -28,6 +28,14 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 record IdHolder<T>(int id) implements Holder<T> {
+    static final int CACHE_SIZE = 4096;
+    static final IdHolder<?>[] CACHE = new IdHolder<?>[CACHE_SIZE];
+
+    static {
+        for (int i = 0; i < CACHE_SIZE; i++) {
+            CACHE[i] = new IdHolder<>(i);
+        }
+    }
 
     IdHolder {
         Preconditions.checkArgument(id >= 0, "id cannot be negative");
