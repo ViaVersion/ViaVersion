@@ -62,6 +62,8 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 public class UserConnectionImpl implements UserConnection {
     private static final int PASSTHROUGH_DATA_BYTES = Long.BYTES + 2;
     private static final int MAX_SERVERBOUND_NESTING_DEPTH = 128;
+    private static final int SCRATCH_REMAINING_MAX = 4096;
+    private static final ThreadLocal<byte[]> SCRATCH_REMAINING = ThreadLocal.withInitial(() -> new byte[SCRATCH_REMAINING_MAX]);
     private static final AtomicLong IDS = new AtomicLong();
     private final long id = IDS.incrementAndGet();
     private final SplittableRandom random = new SplittableRandom();
@@ -454,6 +456,21 @@ public class UserConnectionImpl implements UserConnection {
                 buf.writerIndex(originalReaderIndex + remainingBytes);
                 return;
             }
+        }
+
+        if (remainingBytes == 0) {
+            buf.setIndex(0, 0);
+            wrapper.writeProcessedValues(buf);
+            return;
+        }
+
+        if (remainingBytes <= SCRATCH_REMAINING_MAX) {
+            final byte[] scratch = SCRATCH_REMAINING.get();
+            buf.readBytes(scratch, 0, remainingBytes);
+            buf.setIndex(0, 0);
+            wrapper.writeProcessedValues(buf);
+            buf.writeBytes(scratch, 0, remainingBytes);
+            return;
         }
 
         // Instead of allocating a possible unnecessarily large buffer to write the wrapper contents to,
