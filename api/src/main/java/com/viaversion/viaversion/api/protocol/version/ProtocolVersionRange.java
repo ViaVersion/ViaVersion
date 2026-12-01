@@ -22,6 +22,7 @@
  */
 package com.viaversion.viaversion.api.protocol.version;
 
+import com.google.common.collect.BoundType;
 import com.google.common.collect.Range;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -207,14 +208,7 @@ public class ProtocolVersionRange {
             int i = 0;
             for (Range<ProtocolVersion> range : this.ranges) {
                 i++;
-                final ProtocolVersion min = range.hasLowerBound() ? range.lowerEndpoint() : null;
-                final ProtocolVersion max = range.hasUpperBound() ? range.upperEndpoint() : null;
-
-                if (min == null) rangeString.append("<= ").append(max.getName());
-                else if (max == null) rangeString.append(">= ").append(min.getName());
-                else if (Objects.equals(min, max)) rangeString.append(min.getName());
-                else rangeString.append(min.getName()).append(" - ").append(max.getName());
-
+                rangeString.append(rangeToString(range));
                 if (i != this.ranges.size()) {
                     rangeString.append(", ");
                 }
@@ -222,6 +216,27 @@ public class ProtocolVersionRange {
             return rangeString.toString();
         }
         return "*";
+    }
+
+    private static String rangeToString(final Range<ProtocolVersion> range) {
+        if (!range.hasLowerBound() && !range.hasUpperBound()) {
+            return "*";
+        }
+        if (!range.hasLowerBound()) {
+            return (range.upperBoundType() == BoundType.CLOSED ? "<= " : "< ") + range.upperEndpoint().getName();
+        }
+        if (!range.hasUpperBound()) {
+            return (range.lowerBoundType() == BoundType.CLOSED ? ">= " : "> ") + range.lowerEndpoint().getName();
+        }
+
+        final ProtocolVersion min = range.lowerEndpoint();
+        final ProtocolVersion max = range.upperEndpoint();
+        final boolean lowerClosed = range.lowerBoundType() == BoundType.CLOSED;
+        final boolean upperClosed = range.upperBoundType() == BoundType.CLOSED;
+        if (lowerClosed && upperClosed) {
+            return min.equals(max) ? min.getName() : min.getName() + " - " + max.getName();
+        }
+        return (lowerClosed ? "[" : "(") + min.getName() + " - " + max.getName() + (upperClosed ? "]" : ")");
     }
 
     @Override
@@ -259,15 +274,32 @@ public class ProtocolVersionRange {
         }
     }
 
-    private static Range<ProtocolVersion> parseSinglePart(final String part) {
+    private static Range<ProtocolVersion> parseSinglePart(String part) {
+        if ("*".equals(part)) return Range.all();
         if (part.startsWith("<= ")) return Range.atMost(ProtocolVersion.getClosest(part.substring(3)));
-        else if (part.startsWith(">= ")) return Range.atLeast(ProtocolVersion.getClosest(part.substring(3)));
-        else if (part.contains(" - ")) {
-            String[] rangeParts = part.split(" - ");
-            ProtocolVersion min = ProtocolVersion.getClosest(rangeParts[0]);
-            ProtocolVersion max = ProtocolVersion.getClosest(rangeParts[1]);
-            return Range.closed(min, max);
-        } else return Range.singleton(ProtocolVersion.getClosest(part));
+        if (part.startsWith(">= ")) return Range.atLeast(ProtocolVersion.getClosest(part.substring(3)));
+        if (part.startsWith("< ")) return Range.lessThan(ProtocolVersion.getClosest(part.substring(2)));
+        if (part.startsWith("> ")) return Range.greaterThan(ProtocolVersion.getClosest(part.substring(2)));
+        if (part.contains(" - ")) {
+            BoundType lowerType = BoundType.CLOSED;
+            BoundType upperType = BoundType.CLOSED;
+            final char first = part.charAt(0);
+            if (first == '(' || first == '[') {
+                lowerType = first == '(' ? BoundType.OPEN : BoundType.CLOSED;
+                part = part.substring(1);
+            }
+            final char last = part.charAt(part.length() - 1);
+            if (last == ')' || last == ']') {
+                upperType = last == ')' ? BoundType.OPEN : BoundType.CLOSED;
+                part = part.substring(0, part.length() - 1);
+            }
+
+            final String[] rangeParts = part.split(" - ");
+            final ProtocolVersion min = ProtocolVersion.getClosest(rangeParts[0]);
+            final ProtocolVersion max = ProtocolVersion.getClosest(rangeParts[1]);
+            return Range.range(min, lowerType, max, upperType);
+        }
+        return Range.singleton(ProtocolVersion.getClosest(part));
     }
 
 }

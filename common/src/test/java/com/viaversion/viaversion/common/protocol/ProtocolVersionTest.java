@@ -54,5 +54,18 @@ class ProtocolVersionTest {
 
         final ProtocolVersionRange complexRange = ProtocolVersionRange.of(Range.atLeast(ProtocolVersion.v1_11)).add(Range.singleton(ProtocolVersion.v1_8)).add(Range.lessThan(ProtocolVersion.v1_7_2));
         Assertions.assertEquals(complexRange.toString(), ProtocolVersionRange.fromString(complexRange.toString()).toString());
+        Assertions.assertEquals(complexRange, ProtocolVersionRange.fromString(complexRange.toString()));
+
+        final ProtocolVersionRange openRange = ProtocolVersionRange.of(Range.open(ProtocolVersion.v1_8, ProtocolVersion.v1_10));
+        Assertions.assertEquals(openRange, ProtocolVersionRange.fromString(openRange.toString()));
+        Assertions.assertFalse(ProtocolVersionRange.fromString(openRange.toString()).contains(ProtocolVersion.v1_8));
+
+        final ProtocolVersionRange closedRange = ProtocolVersionRange.of(ProtocolVersion.v1_8, ProtocolVersion.v1_10);
+        Assertions.assertEquals(closedRange, ProtocolVersionRange.fromString(closedRange.toString()));
+        Assertions.assertTrue(ProtocolVersionRange.fromString(closedRange.toString()).contains(ProtocolVersion.v1_8));
+
+        final ProtocolVersionRange halfOpenRange = ProtocolVersionRange.of(Range.closedOpen(ProtocolVersion.v1_8, ProtocolVersion.v1_10))
+            .add(Range.greaterThan(ProtocolVersion.v1_12));
+        Assertions.assertEquals(halfOpenRange, ProtocolVersionRange.fromString(halfOpenRange.toString()));
     }
 }
