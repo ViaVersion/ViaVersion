@@ -32,6 +32,8 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 public class SpecialProtocolVersion extends ProtocolVersion {
 
     private final ProtocolVersion delegate;
+    // Version checks run in hot paths, so the comparator is created once per version instead of on every comparison.
+    private final Comparator<ProtocolVersion> comparator;
 
     public SpecialProtocolVersion(final int version, final String name, final ProtocolVersion delegate) {
         this(version, -1, name, null, delegate);
@@ -43,15 +45,16 @@ public class SpecialProtocolVersion extends ProtocolVersion {
     public SpecialProtocolVersion(final int version, final int snapshotVersion, final String name, @Nullable final SubVersionRange versionRange, final ProtocolVersion delegate) {
         super(VersionType.SPECIAL, version, snapshotVersion, name, versionRange);
         this.delegate = delegate;
-    }
-
-    @Override
-    protected @Nullable Comparator<ProtocolVersion> customComparator() {
-        return (o1, o2) -> {
+        this.comparator = (o1, o2) -> {
             if (o1 == this) o1 = this.delegate;
             if (o2 == this) o2 = this.delegate;
             return o1.compareTo(o2);
         };
+    }
+
+    @Override
+    protected @Nullable Comparator<ProtocolVersion> customComparator() {
+        return this.comparator;
     }
 
     public ProtocolVersion getDelegate() {

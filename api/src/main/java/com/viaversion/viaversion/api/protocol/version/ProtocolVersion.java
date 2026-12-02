@@ -480,11 +480,22 @@ public class ProtocolVersion implements Comparable<ProtocolVersion> {
 
     @Override
     public int compareTo(final ProtocolVersion other) {
+        if (this == other) {
+            return 0;
+        }
+
         // Cursed custom comparators
-        if (this.versionType == VersionType.SPECIAL && customComparator() != null) {
-            return customComparator().compare(this, other);
-        } else if (other.versionType == VersionType.SPECIAL && other.customComparator() != null) {
-            return other.customComparator().compare(this, other);
+        if (this.versionType == VersionType.SPECIAL) {
+            final Comparator<ProtocolVersion> comparator = customComparator();
+            if (comparator != null) {
+                return comparator.compare(this, other);
+            }
+        }
+        if (other.versionType == VersionType.SPECIAL) {
+            final Comparator<ProtocolVersion> comparator = other.customComparator();
+            if (comparator != null) {
+                return comparator.compare(this, other);
+            }
         }
 
         if (this.versionType != other.versionType) {

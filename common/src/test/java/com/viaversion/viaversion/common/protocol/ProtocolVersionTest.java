@@ -20,6 +20,7 @@ package com.viaversion.viaversion.common.protocol;
 import com.google.common.collect.Range;
 import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import com.viaversion.viaversion.api.protocol.version.ProtocolVersionRange;
+import com.viaversion.viaversion.protocol.SpecialProtocolVersion;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -39,6 +40,17 @@ class ProtocolVersionTest {
         Assertions.assertEquals(ProtocolVersion.v1_20, ProtocolVersion.getClosest("1.20.1"));
         Assertions.assertEquals(ProtocolVersion.v1_7_2, ProtocolVersion.getClosest("1.7.2"));
         Assertions.assertEquals(ProtocolVersion.v1_7_2, ProtocolVersion.getClosest("1.7.5"));
+    }
+
+    @Test
+    void testSpecialVersionComparesAsItsDelegate() {
+        final ProtocolVersion special = new SpecialProtocolVersion(-1000, "Special", ProtocolVersion.v1_20);
+        Assertions.assertEquals(0, special.compareTo(special));
+        Assertions.assertEquals(0, special.compareTo(ProtocolVersion.v1_20));
+        Assertions.assertTrue(special.newerThan(ProtocolVersion.v1_19_4));
+        Assertions.assertTrue(special.olderThan(ProtocolVersion.v1_20_2));
+        Assertions.assertTrue(ProtocolVersion.v1_20_2.newerThan(special));
+        Assertions.assertTrue(ProtocolVersion.v1_19_4.olderThan(special));
     }
 
     @Test
