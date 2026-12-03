@@ -582,6 +582,13 @@ public interface ViaVersionConfig extends Config {
     boolean ignore1_20_5To1_21_4ClickItems();
 
     /**
+     * If enabled, 26.4+ clients on 26.3 (or older) servers get biome borders zoomed like 26.3 clients did, instead of 4x4x4 blocks.
+     *
+     * @return true if enabled
+     */
+    boolean emulate26_3BiomeZoom();
+
+    /**
      * If enabled, ViaVersion will send the native client version to the server on connect via a plugin message.
      *
      * @return true if enabled

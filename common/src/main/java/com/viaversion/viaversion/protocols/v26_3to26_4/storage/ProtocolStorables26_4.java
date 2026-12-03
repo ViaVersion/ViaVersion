@@ -30,6 +30,15 @@ public final class ProtocolStorables26_4 extends ProtocolStorablesBase {
     private SessionKeys26_4 sessionKeys;
     private byte[] pendingEncryptedSecretKey;
     private byte[] pendingEncryptedChallenge;
+    private long biomeZoomSeed;
+
+    public long biomeZoomSeed() {
+        return biomeZoomSeed;
+    }
+
+    public void setBiomeZoomSeed(final long biomeZoomSeed) {
+        this.biomeZoomSeed = biomeZoomSeed;
+    }
 
     public @Nullable String username() {
         return username;

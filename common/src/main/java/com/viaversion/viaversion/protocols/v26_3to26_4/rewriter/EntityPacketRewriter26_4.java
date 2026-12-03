@@ -28,6 +28,7 @@ import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPackets
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ServerboundPackets26_3;
 import com.viaversion.viaversion.protocols.v26_3to26_4.Protocol26_3To26_4;
 import com.viaversion.viaversion.protocols.v26_3to26_4.storage.HeadYawStorage;
+import com.viaversion.viaversion.protocols.v26_3to26_4.storage.ProtocolStorables26_4;
 import com.viaversion.viaversion.rewriter.EntityRewriter;
 
 public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPacket26_3, Protocol26_3To26_4> {
@@ -47,7 +48,7 @@ public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPa
             wrapper.passthrough(Types.VAR_INT); // Dimension
             wrapper.passthrough(Types.STRING); // World
 
-            wrapper.read(Types.LONG); // Seed
+            storeBiomeZoomSeed(wrapper);
             wrapper.passthrough(Types.VAR_INT); // Gamemode
             wrapper.passthrough(Types.OPTIONAL_VAR_INT); // Previous gamemode
             wrapper.read(Types.BOOLEAN); // Debug
@@ -68,7 +69,7 @@ public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPa
             wrapper.passthrough(Types.VAR_INT);
             wrapper.passthrough(Types.STRING);
 
-            wrapper.read(Types.LONG); // Seed
+            storeBiomeZoomSeed(wrapper);
             wrapper.passthrough(Types.VAR_INT); // Gamemode
             wrapper.passthrough(Types.OPTIONAL_VAR_INT); // Previous gamemode
             wrapper.read(Types.BOOLEAN); // Debug
@@ -146,6 +147,12 @@ public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPa
         } else {
             entity.put(new HeadYawStorage(headYaw));
         }
+    }
+
+    private void storeBiomeZoomSeed(final PacketWrapper wrapper) {
+        final long seed = wrapper.read(Types.LONG);
+        final ProtocolStorables26_4 storables = wrapper.user().storables(protocol);
+        storables.setBiomeZoomSeed(seed);
     }
 
     private void handleVecDelta(final PacketWrapper wrapper) {

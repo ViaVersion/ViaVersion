@@ -214,6 +214,9 @@ emulate-negative-jump-boost: true
 # Even with this option enabled, it's recommended to instead block the full range of clients instead.
 ignore-1_20_5-1_21_4-click-items: true
 #
+# If enabled, 26.4+ clients on 26.3 or older servers get the same smooth biome borders as 26.3 clients instead of blocky 4x4x4 borders, at the cost of more processing per chunk.
+emulate-26_3-biome-zoom: false
+#
 #----------------------------------------------------------#
 #             1.9+ CLIENTS ON 1.8 SERVERS OPTIONS          #
 #----------------------------------------------------------#
