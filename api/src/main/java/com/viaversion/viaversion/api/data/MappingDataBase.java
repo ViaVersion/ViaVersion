@@ -62,6 +62,7 @@ public class MappingDataBase implements MappingData {
     protected Mappings statisticsMappings;
     protected Mappings enchantmentMappings;
     protected Mappings paintingMappings;
+    protected Mappings fluidMappings;
     protected Mappings menuMappings;
     protected Map<RegistryType, List<TagData>> tags;
     /**
@@ -87,6 +88,7 @@ public class MappingDataBase implements MappingData {
         menuMappings = loadMappings(data, "menus");
         enchantmentMappings = loadMappings(data, "enchantments");
         paintingMappings = loadMappings(data, "paintings");
+        fluidMappings = loadMappings(data, "fluids");
 
         final CompoundTag unmappedIdentifierData = readUnmappedIdentifiersFile("identifiers-" + unmappedVersion + ".nbt");
         final CompoundTag mappedIdentifierData = readMappedIdentifiersFile("identifiers-" + mappedVersion + ".nbt");
@@ -354,6 +356,11 @@ public class MappingDataBase implements MappingData {
     @Override
     public @Nullable Mappings getPaintingMappings() {
         return paintingMappings;
+    }
+
+    @Override
+    public @Nullable Mappings getFluidMappings() {
+        return fluidMappings;
     }
 
     @Override

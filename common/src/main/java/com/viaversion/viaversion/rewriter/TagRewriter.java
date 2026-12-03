@@ -298,7 +298,8 @@ public class TagRewriter<C extends ClientboundPacketType> implements com.viavers
             case ITEM -> mappingData != null && !Mappings.isIntIdIdentity(mappingData.getItemMappings())? mappingData::getNewItemId : null;
             case ENCHANTMENT -> mappingData != null && !Mappings.isIntIdIdentity(mappingData.getEnchantmentMappings()) ? mappingData.getEnchantmentMappings()::getNewId : null;
             case ENTITY -> protocol.getEntityRewriter() != null ? protocol.getEntityRewriter()::newEntityId : null;
-            case FLUID, GAME_EVENT, DAMAGE_TYPE, BANNER_PATTERN -> null;
+            case FLUID -> mappingData != null && !Mappings.isIntIdIdentity(mappingData.getFluidMappings()) ? mappingData.getFluidMappings()::getNewId : null;
+            case GAME_EVENT, DAMAGE_TYPE, BANNER_PATTERN -> null;
         };
     }
 }

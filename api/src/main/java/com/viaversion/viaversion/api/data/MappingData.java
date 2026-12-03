@@ -161,6 +161,8 @@ public interface MappingData {
 
     @Nullable Mappings getPaintingMappings();
 
+    @Nullable Mappings getFluidMappings();
+
     @Nullable FullMappings getBlockEntityMappings();
 
     @Nullable FullMappings getAttributeMappings();
