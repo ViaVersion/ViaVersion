@@ -33,7 +33,7 @@ import com.viaversion.viaversion.rewriter.EntityRewriter;
 public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPacket26_3, Protocol26_3To26_4> {
 
     private static final int ENTITY_PATHS_SUBSCRIPTION_ID = 5;
-    private static final int CANCEL_USE_ITEM_ACTION = 6;
+    private static final int CANCEL_USE_ITEM_ACTION = 7;
 
     public EntityPacketRewriter26_4(final Protocol26_3To26_4 protocol) {
         super(protocol);
