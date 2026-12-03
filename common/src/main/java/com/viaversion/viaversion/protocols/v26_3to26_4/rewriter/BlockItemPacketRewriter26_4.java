@@ -31,7 +31,9 @@ import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPacket2
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ServerboundPacket26_3;
 import com.viaversion.viaversion.protocols.v26_3to26_4.Protocol26_3To26_4;
 import com.viaversion.viaversion.rewriter.StructuredItemRewriter;
+import com.viaversion.viaversion.util.Key;
 import it.unimi.dsi.fastutil.ints.IntSortedSets;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 public final class BlockItemPacketRewriter26_4 extends StructuredItemRewriter<ClientboundPacket26_3, ServerboundPacket26_3, Protocol26_3To26_4> {
 
@@ -77,12 +79,31 @@ public final class BlockItemPacketRewriter26_4 extends StructuredItemRewriter<Cl
     }
 
     public static void upgradeData(final StructuredDataContainer container) {
-        container.replaceKey(StructuredDataKey.CONSUMABLE26_3, StructuredDataKey.CONSUMABLE26_4);
-        container.replaceKey(StructuredDataKey.EQUIPPABLE1_21_6, StructuredDataKey.EQUIPPABLE26_4);
+        container.replace(StructuredDataKey.CONSUMABLE26_3, StructuredDataKey.CONSUMABLE26_4, consumable -> {
+            if (!isEmptySound(consumable.sound())) {
+                return consumable;
+            }
+            return new Consumable1_21_2(consumable.consumeSeconds(), consumable.animationType(), null, consumable.hasConsumeParticles(), consumable.consumeEffects());
+        });
+        container.replace(StructuredDataKey.EQUIPPABLE1_21_6, StructuredDataKey.EQUIPPABLE26_4, equippable -> {
+            final boolean emptyEquipSound = isEmptySound(equippable.soundEvent());
+            final boolean emptyShearingSound = isEmptySound(equippable.shearingSound());
+            if (!emptyEquipSound && !emptyShearingSound) {
+                return equippable;
+            }
+            return new Equippable(equippable.equipmentSlot(), emptyEquipSound ? null : equippable.soundEvent(), equippable.model(),
+                equippable.cameraOverlay(), equippable.allowedEntities(), equippable.dispensable(), equippable.swappable(), equippable.damageOnHurt(),
+                equippable.equipOnInteract(), equippable.canBeSheared(), emptyShearingSound ? null : equippable.shearingSound());
+        });
         container.replaceKey(StructuredDataKey.TOOLTIP_DISPLAY1_21_5, StructuredDataKey.TOOLTIP_DISPLAY26_4);
     }
 
+    private static boolean isEmptySound(@Nullable final Holder<SoundEvent> sound) {
+        return sound != null && sound.isDirect() && Key.equals(sound.value().identifier(), "intentionally_empty");
+    }
+
     public static void downgradeData(final StructuredDataContainer container) {
+        container.remove(StructuredDataKey.DISPENSE_BEHAVIOR);
         container.replaceKey(StructuredDataKey.TOOLTIP_DISPLAY26_4, StructuredDataKey.TOOLTIP_DISPLAY1_21_5);
         container.replace(StructuredDataKey.CONSUMABLE26_4, StructuredDataKey.CONSUMABLE26_3, consumable -> {
             if (consumable.sound() != null) {
