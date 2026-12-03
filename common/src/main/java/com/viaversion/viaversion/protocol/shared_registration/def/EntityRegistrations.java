@@ -83,6 +83,8 @@ final class EntityRegistrations {
         ctx.clientbound(ClientboundPackets1_20_5.RESPAWN, er::registerRespawn1_20_5);
         ctx.clientbound(ClientboundPackets1_20_5.GAME_EVENT, er::registerGameEvent);
         ctx.clientbound(ClientboundPackets1_20_5.PLAYER_ABILITIES, er::registerPlayerAbilities);
+        ctx.clientbound(ClientboundPackets1_20_5.UPDATE_MOB_EFFECT, er::registerMobEffect);
+        ctx.clientbound(ClientboundPackets1_20_5.REMOVE_MOB_EFFECT, er::registerMobEffect);
     }
 
     static <CU extends ClientboundPacketType> void registerEntityPackets26_3(final RegistrationContext<CU, ?> ctx, final EntityRewriter<CU, ?> er) {
@@ -103,6 +105,8 @@ final class EntityRegistrations {
         ctx.clientbound(ClientboundPackets26_3.GAME_EVENT, er::registerGameEvent);
         ctx.clientbound(ClientboundPackets26_3.PLAYER_ABILITIES, er::registerPlayerAbilities);
         ctx.clientbound(ClientboundPackets26_3.ADD_ENTITY, er::registerTrackerWithData1_21_9);
+        ctx.clientbound(ClientboundPackets26_3.UPDATE_MOB_EFFECT, er::registerMobEffect);
+        ctx.clientbound(ClientboundPackets26_3.REMOVE_MOB_EFFECT, er::registerMobEffect);
     }
 
 

@@ -24,11 +24,13 @@ package com.viaversion.viaversion.api.minecraft.item.data.consumable;
 
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.data.MappingData;
+import com.viaversion.viaversion.api.data.Mappings;
 import com.viaversion.viaversion.api.minecraft.Holder;
 import com.viaversion.viaversion.api.minecraft.HolderSet;
 import com.viaversion.viaversion.api.minecraft.SoundEvent;
 import com.viaversion.viaversion.api.minecraft.codec.Ops;
 import com.viaversion.viaversion.api.minecraft.item.data.EnumTypes;
+import com.viaversion.viaversion.api.minecraft.item.data.PotionEffect;
 import com.viaversion.viaversion.api.protocol.Protocol;
 import com.viaversion.viaversion.api.type.Type;
 import com.viaversion.viaversion.api.type.Types;
@@ -37,6 +39,7 @@ import com.viaversion.viaversion.api.type.types.misc.HolderSetType;
 import com.viaversion.viaversion.api.type.types.misc.HolderType;
 import com.viaversion.viaversion.util.Rewritable;
 import io.netty.buffer.ByteBuf;
+import java.util.Arrays;
 
 public record ConsumeEffect<T>(int id, Type<T> type, T value) implements Rewritable {
 
@@ -128,14 +131,43 @@ public record ConsumeEffect<T>(int id, Type<T> type, T value) implements Rewrita
 
     @Override
     public ConsumeEffect<T> rewrite(final UserConnection connection, final Protocol<?, ?, ?, ?> protocol, final boolean clientbound) {
-        if (this.type != PLAY_SOUND_TYPE) {
-            return this;
+        if (this.type == ApplyStatusEffects.TYPE) {
+            final ApplyStatusEffects statusEffects = (ApplyStatusEffects) this.value;
+            final PotionEffect[] rewrittenEffects = PotionEffect.rewrite(statusEffects.effects(), protocol, clientbound);
+            return rewrittenEffects == statusEffects.effects() ? this
+                : ConsumeEffect.of(this.id, this.type, new ApplyStatusEffects(rewrittenEffects, statusEffects.probability()));
+        } else if (this.type == REMOVE_EFFECTS_TYPE) {
+            final HolderSet effects = (HolderSet) this.value;
+            final HolderSet rewrittenEffects = rewriteMobEffects(effects, protocol, clientbound);
+            return rewrittenEffects == effects ? this : ConsumeEffect.of(this.id, this.type, rewrittenEffects);
+        } else if (this.type == PLAY_SOUND_TYPE) {
+            //noinspection unchecked
+            final Holder<SoundEvent> sound = (Holder<SoundEvent>) this.value;
+            final Holder<SoundEvent> rewrittenSound = SoundEvent.rewriteHolder(sound, Rewritable.soundRewriteFunction(protocol, clientbound));
+            return rewrittenSound == sound ? this : ConsumeEffect.of(this.id, this.type, rewrittenSound);
+        }
+        return this;
+    }
+
+    private static HolderSet rewriteMobEffects(final HolderSet effects, final Protocol<?, ?, ?, ?> protocol, final boolean clientbound) {
+        final Mappings mappings = Rewritable.mobEffectMappings(protocol, clientbound);
+        if (mappings == null || effects.hasTagKey()) {
+            return effects;
         }
 
-        //noinspection unchecked
-        final Holder<SoundEvent> sound = (Holder<SoundEvent>) this.value;
-        final Holder<SoundEvent> rewrittenSound = SoundEvent.rewriteHolder(sound, Rewritable.soundRewriteFunction(protocol, clientbound));
-        return rewrittenSound == sound ? this : ConsumeEffect.of(this.id, this.type, rewrittenSound);
+        // Remove effects without a mapping
+        final int[] ids = effects.ids();
+        final int[] rewrittenIds = new int[ids.length];
+        boolean changed = false;
+        int size = 0;
+        for (final int id : ids) {
+            final int mappedId = mappings.getNewId(id);
+            changed |= mappedId != id;
+            if (mappedId != -1) {
+                rewrittenIds[size++] = mappedId;
+            }
+        }
+        return changed ? HolderSet.of(Arrays.copyOf(rewrittenIds, size)) : effects;
     }
 
     public static ConsumeEffect<?>[] rewrite(final ConsumeEffect<?>[] effects, final UserConnection connection, final Protocol<?, ?, ?, ?> protocol, final boolean clientbound) {

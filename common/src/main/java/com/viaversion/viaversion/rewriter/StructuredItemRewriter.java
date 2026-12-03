@@ -36,6 +36,7 @@ import com.viaversion.viaversion.api.minecraft.data.StructuredDataKey;
 import com.viaversion.viaversion.api.minecraft.item.HashedItem;
 import com.viaversion.viaversion.api.minecraft.item.Item;
 import com.viaversion.viaversion.api.minecraft.item.data.FilterableComponent;
+import com.viaversion.viaversion.api.minecraft.item.data.SuspiciousStewEffect;
 import com.viaversion.viaversion.api.minecraft.item.data.WrittenBook;
 import com.viaversion.viaversion.api.protocol.Protocol;
 import com.viaversion.viaversion.api.protocol.packet.ClientboundPacketType;
@@ -393,6 +394,8 @@ public class StructuredItemRewriter<C extends ClientboundPacketType, S extends S
                 }
             } else if (value instanceof Rewritable rewritable) {
                 setDataUnchecked(data, rewritable.rewrite(connection, protocol, clientbound));
+            } else if (value instanceof SuspiciousStewEffect[] effects) {
+                setDataUnchecked(data, SuspiciousStewEffect.rewrite(effects, protocol, clientbound));
             } else if (value instanceof Holder<?> holder) {
                 final StructuredData<Holder<?>> holderData = (StructuredData<Holder<?>>) data;
                 if (holder.isDirect() && holder.value() instanceof Rewritable) {

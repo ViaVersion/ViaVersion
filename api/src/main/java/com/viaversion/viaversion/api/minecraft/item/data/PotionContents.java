@@ -22,15 +22,20 @@
  */
 package com.viaversion.viaversion.api.minecraft.item.data;
 
+import com.viaversion.viaversion.api.connection.UserConnection;
+import com.viaversion.viaversion.api.data.Mappings;
 import com.viaversion.viaversion.api.minecraft.codec.Ops;
+import com.viaversion.viaversion.api.protocol.Protocol;
 import com.viaversion.viaversion.api.type.Type;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.util.Copyable;
+import com.viaversion.viaversion.util.Rewritable;
 import io.netty.buffer.ByteBuf;
+import java.util.Objects;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 public record PotionContents(@Nullable Integer potion, @Nullable Integer customColor, PotionEffect[] customEffects,
-                             @Nullable String customName) implements Copyable {
+                             @Nullable String customName) implements Copyable, Rewritable {
 
     public PotionContents(final @Nullable Integer potion, final @Nullable Integer customColor, final PotionEffect[] customEffects) {
         this(potion, customColor, customEffects, null);
@@ -96,6 +101,20 @@ public record PotionContents(@Nullable Integer potion, @Nullable Integer customC
                 .writeOptional("custom_name", Types.STRING, value.customName));
         }
     };
+
+    @Override
+    public PotionContents rewrite(final UserConnection connection, final Protocol<?, ?, ?, ?> protocol, final boolean clientbound) {
+        Integer potion = this.potion;
+        final Mappings potionMappings = Rewritable.potionMappings(protocol, clientbound);
+        if (potion != null && potionMappings != null) {
+            final int mappedId = potionMappings.getNewId(potion);
+            potion = mappedId != -1 ? mappedId : null;
+        }
+
+        final PotionEffect[] customEffects = PotionEffect.rewrite(this.customEffects, protocol, clientbound);
+        return Objects.equals(potion, this.potion) && customEffects == this.customEffects ? this
+            : new PotionContents(potion, customColor, customEffects, customName);
+    }
 
     @Override
     public PotionContents copy() {

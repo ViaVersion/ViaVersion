@@ -22,11 +22,15 @@
  */
 package com.viaversion.viaversion.api.minecraft.item.data;
 
+import com.viaversion.viaversion.api.data.Mappings;
 import com.viaversion.viaversion.api.minecraft.codec.Ops;
+import com.viaversion.viaversion.api.protocol.Protocol;
 import com.viaversion.viaversion.api.type.Type;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.api.type.types.ArrayType;
+import com.viaversion.viaversion.util.Rewritable;
 import io.netty.buffer.ByteBuf;
+import java.util.Arrays;
 
 public record PotionEffect(int effect, PotionEffectData effectData) {
 
@@ -53,4 +57,29 @@ public record PotionEffect(int effect, PotionEffectData effectData) {
     };
     public static final Type<PotionEffect[]> ARRAY_TYPE = new ArrayType<>(TYPE);
 
+    public static PotionEffect[] rewrite(final PotionEffect[] effects, final Protocol<?, ?, ?, ?> protocol, final boolean clientbound) {
+        final Mappings mappings = Rewritable.mobEffectMappings(protocol, clientbound);
+        if (mappings == null) {
+            return effects;
+        }
+
+        final PotionEffect[] rewrittenEffects = new PotionEffect[effects.length];
+        boolean changed = false;
+        int size = 0;
+        for (final PotionEffect effect : effects) {
+            final int mappedId = mappings.getNewId(effect.effect);
+            if (mappedId == -1) {
+                changed = true;
+                continue;
+            }
+
+            if (mappedId != effect.effect) {
+                changed = true;
+                rewrittenEffects[size++] = new PotionEffect(mappedId, effect.effectData);
+            } else {
+                rewrittenEffects[size++] = effect;
+            }
+        }
+        return changed ? Arrays.copyOf(rewrittenEffects, size) : effects;
+    }
 }

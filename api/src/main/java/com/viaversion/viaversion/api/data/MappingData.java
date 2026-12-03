@@ -163,6 +163,10 @@ public interface MappingData {
 
     @Nullable Mappings getFluidMappings();
 
+    @Nullable Mappings getMobEffectMappings();
+
+    @Nullable Mappings getPotionMappings();
+
     @Nullable FullMappings getBlockEntityMappings();
 
     @Nullable FullMappings getAttributeMappings();

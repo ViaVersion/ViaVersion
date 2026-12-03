@@ -24,6 +24,7 @@ package com.viaversion.viaversion.util;
 
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.data.FullMappings;
+import com.viaversion.viaversion.api.data.Mappings;
 import com.viaversion.viaversion.api.minecraft.item.Item;
 import com.viaversion.viaversion.api.protocol.Protocol;
 import com.viaversion.viaversion.api.rewriter.ItemRewriter;
@@ -86,6 +87,14 @@ public interface Rewritable {
     static Int2IntFunction entityRewriteFunction(final Protocol<?, ?, ?, ?> protocol, final boolean clientbound) {
         return protocol.getMappingData().getEntityMappings() == null ? Int2IntFunction.identity()
             : (clientbound ? protocol.getMappingData().getEntityMappings()::getNewId : protocol.getMappingData().getEntityMappings().inverse()::getNewId);
+    }
+
+    static @Nullable Mappings mobEffectMappings(final Protocol<?, ?, ?, ?> protocol, final boolean clientbound) {
+        return clientbound ? protocol.getMappingData().getMobEffectMappings() : null; // Only clientbound
+    }
+
+    static @Nullable Mappings potionMappings(final Protocol<?, ?, ?, ?> protocol, final boolean clientbound) {
+        return clientbound ? protocol.getMappingData().getPotionMappings() : null; // Only clientbound
     }
 
     static @Nullable String mappedIdentifier(final FullMappings mappings, final String identifier) {

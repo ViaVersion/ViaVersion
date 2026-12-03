@@ -22,11 +22,15 @@
  */
 package com.viaversion.viaversion.api.minecraft.item.data;
 
+import com.viaversion.viaversion.api.data.Mappings;
 import com.viaversion.viaversion.api.minecraft.codec.Ops;
+import com.viaversion.viaversion.api.protocol.Protocol;
 import com.viaversion.viaversion.api.type.Type;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.api.type.types.ArrayType;
+import com.viaversion.viaversion.util.Rewritable;
 import io.netty.buffer.ByteBuf;
+import java.util.Arrays;
 
 public record SuspiciousStewEffect(int mobEffect, int duration) {
 
@@ -53,4 +57,29 @@ public record SuspiciousStewEffect(int mobEffect, int duration) {
     };
     public static final Type<SuspiciousStewEffect[]> ARRAY_TYPE = new ArrayType<>(TYPE);
 
+    public static SuspiciousStewEffect[] rewrite(final SuspiciousStewEffect[] effects, final Protocol<?, ?, ?, ?> protocol, final boolean clientbound) {
+        final Mappings mappings = Rewritable.mobEffectMappings(protocol, clientbound);
+        if (mappings == null) {
+            return effects;
+        }
+
+        final SuspiciousStewEffect[] rewrittenEffects = new SuspiciousStewEffect[effects.length];
+        boolean changed = false;
+        int size = 0;
+        for (final SuspiciousStewEffect effect : effects) {
+            final int mappedId = mappings.getNewId(effect.mobEffect);
+            if (mappedId == -1) {
+                changed = true;
+                continue;
+            }
+
+            if (mappedId != effect.mobEffect) {
+                changed = true;
+                rewrittenEffects[size++] = new SuspiciousStewEffect(mappedId, effect.duration);
+            } else {
+                rewrittenEffects[size++] = effect;
+            }
+        }
+        return changed ? Arrays.copyOf(rewrittenEffects, size) : effects;
+    }
 }

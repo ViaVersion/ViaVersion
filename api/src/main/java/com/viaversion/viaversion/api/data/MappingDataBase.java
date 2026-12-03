@@ -63,6 +63,8 @@ public class MappingDataBase implements MappingData {
     protected Mappings enchantmentMappings;
     protected Mappings paintingMappings;
     protected Mappings fluidMappings;
+    protected Mappings mobEffectMappings;
+    protected Mappings potionMappings;
     protected Mappings menuMappings;
     protected Map<RegistryType, List<TagData>> tags;
     /**
@@ -89,6 +91,8 @@ public class MappingDataBase implements MappingData {
         enchantmentMappings = loadMappings(data, "enchantments");
         paintingMappings = loadMappings(data, "paintings");
         fluidMappings = loadMappings(data, "fluids");
+        mobEffectMappings = loadMappings(data, "mob_effects");
+        potionMappings = loadMappings(data, "potions");
 
         final CompoundTag unmappedIdentifierData = readUnmappedIdentifiersFile("identifiers-" + unmappedVersion + ".nbt");
         final CompoundTag mappedIdentifierData = readMappedIdentifiersFile("identifiers-" + mappedVersion + ".nbt");
@@ -361,6 +365,16 @@ public class MappingDataBase implements MappingData {
     @Override
     public @Nullable Mappings getFluidMappings() {
         return fluidMappings;
+    }
+
+    @Override
+    public @Nullable Mappings getMobEffectMappings() {
+        return mobEffectMappings;
+    }
+
+    @Override
+    public @Nullable Mappings getPotionMappings() {
+        return potionMappings;
     }
 
     @Override

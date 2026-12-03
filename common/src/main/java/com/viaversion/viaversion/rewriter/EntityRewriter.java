@@ -593,6 +593,25 @@ public abstract class EntityRewriter<C extends ClientboundPacketType, T extends 
         });
     }
 
+    public void registerMobEffect(C packetType) {
+        if (protocol.getMappingData() == null || Mappings.isIntIdIdentity(protocol.getMappingData().getMobEffectMappings())) {
+            return;
+        }
+
+        final Mappings mappings = protocol.getMappingData().getMobEffectMappings();
+        protocol.registerClientbound(packetType, wrapper -> {
+            wrapper.passthrough(Types.VAR_INT); // Entity ID
+
+            final int mappedId = mappings.getNewId(wrapper.read(Types.VAR_INT));
+            if (mappedId == -1) {
+                wrapper.cancel();
+                return;
+            }
+
+            wrapper.write(Types.VAR_INT, mappedId);
+        });
+    }
+
     public void registerGameEvent(C packetType) {
         protocol.registerClientbound(packetType, wrapper -> {
             final short event = wrapper.passthrough(Types.UNSIGNED_BYTE);

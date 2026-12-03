@@ -17,6 +17,7 @@
  */
 package com.viaversion.viaversion.protocols.v26_3to26_4;
 
+import com.viaversion.nbt.tag.CompoundTag;
 import com.viaversion.viaversion.api.Via;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.data.MappingData;
@@ -75,6 +76,7 @@ import com.viaversion.viaversion.rewriter.TagRewriter;
 import com.viaversion.viaversion.rewriter.text.NBTComponentRewriter;
 import com.viaversion.viaversion.util.ComponentUtil;
 import com.viaversion.viaversion.util.Key;
+import com.viaversion.viaversion.util.TagUtil;
 import io.netty.channel.ChannelPipeline;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
@@ -287,6 +289,21 @@ public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket
         });
 
         registryDataRewriter.addEntries("jukebox_song", Protocol1_21_11To26_1.createJukeboxPlayableEntry("flurry"));
+        registryDataRewriter.addHandler("dimension_type", (key, tag) -> {
+            if (!tag.getString("skybox", "overworld").equals("overworld")) {
+                return;
+            }
+
+            CompoundTag attributes = tag.getCompoundTag("attributes");
+            if (attributes == null) {
+                attributes = new CompoundTag();
+                tag.put("attributes", attributes);
+            }
+            if (!TagUtil.containsNamespaced(attributes, "visual/has_sky_occluder")) {
+                // Add 26.3 default sky occluder
+                attributes.putBoolean("minecraft:visual/has_sky_occluder", true);
+            }
+        });
     }
 
     private void handleEncryptionRequest(final PacketWrapper wrapper) {
