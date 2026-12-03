@@ -149,6 +149,13 @@ public interface ViaVersionConfig extends Config {
     boolean isAutoTeam();
 
     /**
+     * Get the team name used if the {@link isAutoTeam()} option is enabled.
+     *
+     * @return The auto team name.
+     */
+    String getAutoTeamName();
+
+    /**
      * Get the maximum number of packets a client can send per second.
      *
      * @return The number of packets a client can send per second.

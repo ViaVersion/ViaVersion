@@ -66,6 +66,7 @@ public class AbstractViaConfig extends Config implements ViaVersionConfig {
     private int pistonReplacementId;
     private boolean chunkBorderFix;
     private boolean autoTeam;
+    private String autoTeamName;
     private BlockedProtocolVersions blockedProtocolVersions;
     private String blockedDisconnectMessage;
     private boolean logBlockedJoins;
@@ -147,6 +148,7 @@ public class AbstractViaConfig extends Config implements ViaVersionConfig {
         pistonReplacementId = getInt("replacement-piston-id", 0);
         chunkBorderFix = getBoolean("chunk-border-fix", false);
         autoTeam = getBoolean("auto-team", true);
+        autoTeamName = getString("auto-team-name", "viaversion");
         blockedProtocolVersions = loadBlockedProtocolVersions();
         blockedDisconnectMessage = getString("block-disconnect-msg", "You are using an unsupported Minecraft version!");
         reloadDisconnectMessage = getString("reload-disconnect-msg", "Server reload, please rejoin!");
@@ -453,6 +455,11 @@ public class AbstractViaConfig extends Config implements ViaVersionConfig {
     public boolean isAutoTeam() {
         // Collision has to be enabled first
         return preventCollision && autoTeam;
+    }
+
+    @Override
+    public String getAutoTeamName() {
+        return autoTeamName;
     }
 
     @Override

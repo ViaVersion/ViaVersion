@@ -149,7 +149,7 @@ public class PlayerPacketRewriter1_9 {
                                     wrapper.send(Protocol1_8To1_9.class);
                                     wrapper.cancel();
                                     entityTracker.sendTeamPacket(true, true);
-                                    entityTracker.setCurrentTeam("viaversion");
+                                    entityTracker.setCurrentTeam(Via.getConfig().getAutoTeamName());
                                 } else {
                                     // since adding remove from auto team
                                     entityTracker.sendTeamPacket(false, true);
@@ -169,7 +169,7 @@ public class PlayerPacketRewriter1_9 {
                             wrapper.send(Protocol1_8To1_9.class);
                             wrapper.cancel();
                             entityTracker.sendTeamPacket(true, true);
-                            entityTracker.setCurrentTeam("viaversion");
+                            entityTracker.setCurrentTeam(Via.getConfig().getAutoTeamName());
                         }
                     }
                 });
@@ -223,7 +223,7 @@ public class PlayerPacketRewriter1_9 {
                         wrapper.send(Protocol1_8To1_9.class);
                         wrapper.cancel();
                         entityTracker.sendTeamPacket(true, true);
-                        entityTracker.setCurrentTeam("viaversion");
+                        entityTracker.setCurrentTeam(Via.getConfig().getAutoTeamName());
                     } else {
                         entityTracker.setAutoTeam(false);
                     }
