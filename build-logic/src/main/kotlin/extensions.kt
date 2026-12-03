@@ -14,6 +14,10 @@ fun Project.latestCommitHash(): String {
 
 fun Project.latestCommitMessage(): String {
     return runGitCommand(listOf("log", "-1", "--pretty=%B"))
+        .lineSequence()
+        .filterNot { it.startsWith("Co-authored-by:", ignoreCase = true) }
+        .joinToString("\n")
+        .trim()
 }
 
 fun Project.branchName(): String {
