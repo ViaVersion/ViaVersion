@@ -19,6 +19,7 @@ package com.viaversion.viaversion.protocols.v26_3to26_4.rewriter;
 
 import com.viaversion.nbt.tag.CompoundTag;
 import com.viaversion.viaversion.api.connection.UserConnection;
+import com.viaversion.viaversion.api.minecraft.BlockPosition;
 import com.viaversion.viaversion.api.minecraft.Holder;
 import com.viaversion.viaversion.api.minecraft.SoundEvent;
 import com.viaversion.viaversion.api.minecraft.data.StructuredDataContainer;
@@ -27,18 +28,27 @@ import com.viaversion.viaversion.api.minecraft.item.Item;
 import com.viaversion.viaversion.api.minecraft.item.data.Equippable;
 import com.viaversion.viaversion.api.minecraft.item.data.TooltipDisplay;
 import com.viaversion.viaversion.api.minecraft.item.data.consumable.Consumable1_21_2;
+import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPacket26_3;
+import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPackets26_3;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ServerboundPacket26_3;
 import com.viaversion.viaversion.protocols.v26_3to26_4.Protocol26_3To26_4;
+import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPackets26_4;
 import com.viaversion.viaversion.rewriter.StructuredItemRewriter;
 import com.viaversion.viaversion.util.Key;
 import it.unimi.dsi.fastutil.ints.IntSortedSets;
+import java.util.concurrent.ThreadLocalRandom;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 public final class BlockItemPacketRewriter26_4 extends StructuredItemRewriter<ClientboundPacket26_3, ServerboundPacket26_3, Protocol26_3To26_4> {
 
     private static final Holder<SoundEvent> EMPTY_SOUND = Holder.of(new SoundEvent("minecraft:intentionally_empty", null));
     private static final TooltipDisplay UNSPLIT_TOOLTIP_DISPLAY = new TooltipDisplay(false, false, IntSortedSets.EMPTY_SET);
+    private static final int DISPENSER_LAUNCH_EVENT = 1002;
+    private static final int FIREWORK_SHOOT_EVENT = 1004;
+    private static final int WIND_CHARGE_SHOOT_EVENT = 1051;
+    private static final int BLOCKS_SOUND_SOURCE = 4;
+    private static final int NEUTRAL_SOUND_SOURCE = 6;
 
     public BlockItemPacketRewriter26_4(final Protocol26_3To26_4 protocol) {
         super(protocol);
@@ -46,6 +56,49 @@ public final class BlockItemPacketRewriter26_4 extends StructuredItemRewriter<Cl
 
     @Override
     public void registerPackets() {
+        protocol.appendClientbound(ClientboundPackets26_3.LEVEL_EVENT, wrapper -> {
+            wrapper.resetReader();
+
+            final int id = wrapper.read(Types.INT);
+            final String sound;
+            final int source;
+            final float volume;
+            final float pitch;
+            if (id == DISPENSER_LAUNCH_EVENT) {
+                sound = "block.dispenser.launch";
+                source = BLOCKS_SOUND_SOURCE;
+                volume = 1F;
+                pitch = 1.2F;
+            } else if (id == FIREWORK_SHOOT_EVENT) {
+                sound = "entity.firework_rocket.shoot";
+                source = NEUTRAL_SOUND_SOURCE;
+                volume = 1F;
+                pitch = 1.2F;
+            } else if (id == WIND_CHARGE_SHOOT_EVENT) {
+                sound = "entity.wind_charge.throw";
+                source = BLOCKS_SOUND_SOURCE;
+                volume = 0.5F;
+                pitch = 0.4F / (ThreadLocalRandom.current().nextFloat() * 0.4F + 0.8F);
+            } else {
+                wrapper.write(Types.INT, id);
+                return;
+            }
+
+            final BlockPosition position = wrapper.read(Types.BLOCK_POSITION1_14);
+            wrapper.read(Types.INT); // Data
+            wrapper.read(Types.BOOLEAN); // Global
+
+            // Map removed level events to their normal sounds
+            wrapper.setPacketType(ClientboundPackets26_4.SOUND);
+            wrapper.write(Types.SOUND_EVENT, Holder.of(protocol.getMappingData().getFullSoundMappings().mappedId(sound)));
+            wrapper.write(Types.VAR_INT, source);
+            wrapper.write(Types.INT, position.x() * 8 + 4);
+            wrapper.write(Types.INT, position.y() * 8 + 4);
+            wrapper.write(Types.INT, position.z() * 8 + 4);
+            wrapper.write(Types.FLOAT, volume);
+            wrapper.write(Types.FLOAT, pitch);
+            wrapper.write(Types.LONG, ThreadLocalRandom.current().nextLong()); // Seed
+        });
     }
 
     @Override
