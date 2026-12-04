@@ -78,7 +78,8 @@ public final class EntityPacketRewriter1_17 extends EntityRewriter<ClientboundPa
             }
 
             final EntityTracker1_17 tracker = wrapper.user().getEntityTracker(protocol);
-            if (tracker.entityType(entityId) != EntityTypes1_17.PLAYER) { // they were removed before the client death animation finished
+            final EntityType type = tracker.entityType(entityId);
+            if (type.isOrHasParent(EntityTypes1_17.LIVING_ENTITY) && type != EntityTypes1_17.PLAYER && type != EntityTypes1_17.ENDER_DRAGON) { // players were removed on death before the death smoke ever processed on 1.16 and below, dragon never displayed it in the first place
                 tracker.addDyingEntity(entityId);
             }
         });
