@@ -30,6 +30,8 @@ public class PotionIdMappings1_9 {
     public static final Int2IntMap POTION_INDEX = new Int2IntOpenHashMap(36);
 
     static {
+        POTION_INDEX.defaultReturnValue(-1);
+
         register(-1, "empty");
         register(0, "water");
         register(64, "mundane");
