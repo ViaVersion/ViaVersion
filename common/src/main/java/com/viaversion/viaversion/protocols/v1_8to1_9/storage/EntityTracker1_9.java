@@ -293,12 +293,12 @@ public class EntityTracker1_9 extends EntityTrackerBase {
 
     public void sendTeamPacket(boolean add, boolean now) {
         PacketWrapper wrapper = PacketWrapper.create(ClientboundPackets1_9.SET_PLAYER_TEAM, null, user());
-        wrapper.write(Types.STRING, "viaversion"); // Use viaversion as name
+        wrapper.write(Types.STRING, Via.getConfig().getAutoTeamName());
         if (add) {
             // add
             if (!teamExists) {
                 wrapper.write(Types.BYTE, (byte) 0); // make team
-                wrapper.write(Types.STRING, "viaversion");
+                wrapper.write(Types.STRING, Via.getConfig().getAutoTeamName());
                 wrapper.write(Types.STRING, "§f"); // prefix
                 wrapper.write(Types.STRING, ""); // suffix
                 wrapper.write(Types.BYTE, (byte) 0); // friendly fire

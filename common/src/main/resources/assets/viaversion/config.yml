@@ -223,6 +223,8 @@ ignore-1_20_5-1_21_4-click-items: true
 prevent-collision: true
 # If the above is true, should we automatically team players until you do?
 auto-team: true
+# If the above is true, what should the team name be?
+auto-team-name: viaversion
 # When enabled, 1.9+ will be able to block by using shields
 shield-blocking: true
 # If this setting is active, the main hand is used instead of the off-hand to trigger the blocking of the player.
