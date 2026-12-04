@@ -32,9 +32,8 @@ public final class IdlePacketTask implements Runnable {
                 continue;
             }
 
-            // These clients supply their own tick boundaries; wall-clock idle packets would add extra ticks.
             if (connection.getProtocolInfo().protocolVersion().newerThanOrEqualTo(ProtocolVersion.v1_21_2)) {
-                continue;
+                continue; // Use client_tick_end for 1.21.2+ clients instead
             }
 
             final MovementTracker tracker = connection.get(MovementTracker.class);

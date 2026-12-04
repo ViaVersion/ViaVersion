@@ -97,17 +97,18 @@ public final class Protocol1_21To1_21_2 extends AbstractProtocol<ClientboundPack
         cancelServerbound(ServerboundPackets1_21_2.BUNDLE_ITEM_SELECTED);
         registerServerbound(ServerboundPackets1_21_2.CLIENT_TICK_END, null, wrapper -> {
             wrapper.cancel();
-            final MovementTracker tracker = wrapper.user().get(MovementTracker.class);
-            // Only the 1.8-and-older path needs a flying packet every client tick.
-            if (tracker == null || tracker.endClientTick() || !wrapper.user().getEntityTracker(Protocol1_8To1_9.class).hasClientEntityId()) {
-                return;
-            }
 
-            // Send immediately on the packet path to preserve ordering with attacks, without an idle timer.
-            // A real movement packet already serves as the tick for ticks in which the client moves.
-            final PacketWrapper movement = wrapper.create(ServerboundPackets1_8.MOVE_PLAYER_STATUS_ONLY);
-            movement.write(Types.BOOLEAN, tracker.isGround());
-            movement.sendToServer(Protocol1_8To1_9.class);
+            // Use this to send required player move statuses on 1.8 servers
+            if (wrapper.user().getProtocolInfo().serverProtocolVersion().olderThanOrEqualTo(ProtocolVersion.v1_8)) {
+                final MovementTracker tracker = wrapper.user().get(MovementTracker.class);
+                if (tracker == null || tracker.endClientTick() || !entityRewriter.tracker(wrapper.user()).hasClientEntityId()) {
+                    return;
+                }
+
+                final PacketWrapper movement = wrapper.create(ServerboundPackets1_8.MOVE_PLAYER_STATUS_ONLY);
+                movement.write(Types.BOOLEAN, tracker.isGround());
+                movement.sendToServer(Protocol1_8To1_9.class);
+            }
         });
 
         registerClientbound(State.LOGIN, ClientboundLoginPackets.LOGIN_FINISHED, wrapper -> {
