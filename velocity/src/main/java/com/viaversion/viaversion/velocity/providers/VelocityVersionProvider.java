@@ -69,7 +69,7 @@ public class VelocityVersionProvider implements VersionProvider {
         }
         int[] compatibleProtocols = versions.toArray();
 
-        if (Arrays.binarySearch(compatibleProtocols, playerVersion.getVersion()) >= 0) {
+        if (Arrays.binarySearch(compatibleProtocols, playerVersion.getOriginalVersion()) >= 0) {
             // Velocity supports it
             return playerVersion;
         }
