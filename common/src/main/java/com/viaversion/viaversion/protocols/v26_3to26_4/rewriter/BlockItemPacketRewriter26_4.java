@@ -24,11 +24,15 @@ import com.viaversion.viaversion.api.minecraft.Holder;
 import com.viaversion.viaversion.api.minecraft.SoundEvent;
 import com.viaversion.viaversion.api.minecraft.data.StructuredDataContainer;
 import com.viaversion.viaversion.api.minecraft.data.StructuredDataKey;
+import com.viaversion.viaversion.api.minecraft.item.HashedItem;
 import com.viaversion.viaversion.api.minecraft.item.Item;
 import com.viaversion.viaversion.api.minecraft.item.data.Equippable;
 import com.viaversion.viaversion.api.minecraft.item.data.TooltipDisplay;
 import com.viaversion.viaversion.api.minecraft.item.data.consumable.Consumable1_21_2;
 import com.viaversion.viaversion.api.type.Types;
+import com.viaversion.viaversion.codec.hash.HashFunction;
+import com.viaversion.viaversion.codec.hash.HashOps;
+import com.viaversion.viaversion.data.item.OriginalHashedItem;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPacket26_3;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPackets26_3;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ServerboundPacket26_3;
@@ -36,6 +40,7 @@ import com.viaversion.viaversion.protocols.v26_3to26_4.Protocol26_3To26_4;
 import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPackets26_4;
 import com.viaversion.viaversion.rewriter.StructuredItemRewriter;
 import com.viaversion.viaversion.util.Key;
+import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.IntSortedSets;
 import java.util.concurrent.ThreadLocalRandom;
 import org.checkerframework.checker.nullness.qual.Nullable;
@@ -44,6 +49,7 @@ public final class BlockItemPacketRewriter26_4 extends StructuredItemRewriter<Cl
 
     private static final Holder<SoundEvent> EMPTY_SOUND = Holder.of(new SoundEvent("minecraft:intentionally_empty", null));
     private static final TooltipDisplay UNSPLIT_TOOLTIP_DISPLAY = new TooltipDisplay(false, false, IntSortedSets.EMPTY_SET);
+    private static final int UNSPLIT_TOOLTIP_DISPLAY_HASH = hashUnsplitTooltipDisplay();
     private static final int DISPENSER_LAUNCH_EVENT = 1002;
     private static final int FIREWORK_SHOOT_EVENT = 1004;
     private static final int WIND_CHARGE_SHOOT_EVENT = 1051;
@@ -129,6 +135,27 @@ public final class BlockItemPacketRewriter26_4 extends StructuredItemRewriter<Cl
         }
         downgradeData(container);
         super.handleItemDataComponentsToServer(connection, item, container);
+    }
+
+    @Override
+    public HashedItem handleHashedItem(final UserConnection connection, final HashedItem item) {
+        if (item instanceof OriginalHashedItem) {
+            return super.handleHashedItem(connection, item);
+        }
+
+        // Remove the tooltip display we add to every item
+        final int tooltipDisplayId = protocol.getMappingData().getDataComponentSerializerMappings().mappedId("tooltip_display");
+        final Int2IntMap dataHashes = item.dataHashesById();
+        if (dataHashes.containsKey(tooltipDisplayId) && dataHashes.get(tooltipDisplayId) == UNSPLIT_TOOLTIP_DISPLAY_HASH) {
+            dataHashes.remove(tooltipDisplayId);
+        }
+        return super.handleHashedItem(connection, item);
+    }
+
+    private static int hashUnsplitTooltipDisplay() {
+        final HashOps hasher = new HashOps(null, HashFunction.crc32c());
+        TooltipDisplay.TYPE26_4.write(hasher, UNSPLIT_TOOLTIP_DISPLAY);
+        return hasher.hash();
     }
 
     public static void upgradeData(final StructuredDataContainer container) {
