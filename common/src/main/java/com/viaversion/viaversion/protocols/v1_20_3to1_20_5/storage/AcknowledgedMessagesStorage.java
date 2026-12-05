@@ -52,6 +52,7 @@ public final class AcknowledgedMessagesStorage {
 
     private BitSet lastSeenMessages = new BitSet();
     private int delayedAckCount;
+    private long lastTimestamp;
 
     public int updateFromMessage(int ackCount, BitSet lastSeenMessages) {
         // We held back some acknowledged messages, so flush that out now that we have a known 'last seen' state again
@@ -75,6 +76,14 @@ public final class AcknowledgedMessagesStorage {
 
     public BitSet createSpoofedAck() {
         return lastSeenMessages;
+    }
+
+    public void setLastTimestamp(final long timestamp) {
+        this.lastTimestamp = Math.max(this.lastTimestamp, timestamp);
+    }
+
+    public long lastTimestamp() {
+        return lastTimestamp;
     }
 
     public void setSecureChatEnforced(final boolean secureChatEnforced) {
