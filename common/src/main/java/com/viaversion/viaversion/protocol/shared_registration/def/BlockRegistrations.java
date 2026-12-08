@@ -28,6 +28,7 @@ import com.viaversion.viaversion.protocols.v1_17_1to1_18.packet.ClientboundPacke
 import com.viaversion.viaversion.protocols.v1_18_2to1_19.packet.ClientboundPackets1_19;
 import com.viaversion.viaversion.protocols.v1_19_3to1_19_4.packet.ClientboundPackets1_19_4;
 import com.viaversion.viaversion.protocols.v1_20_5to1_21.packet.ClientboundPackets1_21;
+import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPackets26_4;
 import com.viaversion.viaversion.rewriter.BlockRewriter;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
@@ -87,6 +88,12 @@ final class BlockRegistrations {
         common1_19(ctx, br);
         ctx.clientbound(ClientboundPackets1_21.LEVEL_EVENT, br::registerLevelEvent1_21);
         ctx.clientbound(ClientboundPackets1_21.SECTION_BLOCKS_UPDATE, br::registerSectionBlocksUpdate1_20);
+    }
+
+    static <CU extends ClientboundPacketType> void registerBlockPackets26_4(final RegistrationContext<CU, ?> ctx, final BlockRewriter<CU> br) {
+        common1_19(ctx, br);
+        ctx.clientbound(ClientboundPackets26_4.LEVEL_EVENT, br::registerLevelEvent26_4);
+        ctx.clientbound(ClientboundPackets26_4.SECTION_BLOCKS_UPDATE, br::registerSectionBlocksUpdate1_20);
     }
 
     static @Nullable <CU extends ClientboundPacketType, SU extends ServerboundPacketType> BlockRewriter<CU> block(final RegistrationContext<CU, SU> ctx) {

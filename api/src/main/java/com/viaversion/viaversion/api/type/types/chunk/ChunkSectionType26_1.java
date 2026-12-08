@@ -31,10 +31,14 @@ import io.netty.buffer.ByteBuf;
 public class ChunkSectionType26_1 extends ChunkSectionType1_18 {
 
     public ChunkSectionType26_1(final int globalPaletteBlockBits, final int globalPaletteBiomeBits) {
-        super(
+        this(
             new PaletteType1_21_5(PaletteType.BLOCKS, globalPaletteBlockBits),
             new PaletteType1_21_5(PaletteType.BIOMES, globalPaletteBiomeBits)
         );
+    }
+
+    protected ChunkSectionType26_1(final PaletteTypeBase blockPaletteType, final PaletteTypeBase biomePaletteType) {
+        super(blockPaletteType, biomePaletteType);
     }
 
     @Override

@@ -18,8 +18,13 @@
 package com.viaversion.viaversion.rewriter;
 
 import com.viaversion.viaversion.api.connection.UserConnection;
+import com.viaversion.viaversion.api.data.FullMappings;
+import com.viaversion.viaversion.api.data.MappingData;
+import com.viaversion.viaversion.api.data.Mappings;
 import com.viaversion.viaversion.api.data.ParticleMappings;
+import com.viaversion.viaversion.api.minecraft.Holder;
 import com.viaversion.viaversion.api.minecraft.Particle;
+import com.viaversion.viaversion.api.minecraft.SoundEvent;
 import com.viaversion.viaversion.api.minecraft.item.Item;
 import com.viaversion.viaversion.api.protocol.Protocol;
 import com.viaversion.viaversion.api.protocol.packet.ClientboundPacketType;
@@ -29,6 +34,7 @@ import com.viaversion.viaversion.api.protocol.remapper.PacketHandlers;
 import com.viaversion.viaversion.api.rewriter.ItemRewriter;
 import com.viaversion.viaversion.api.type.Type;
 import com.viaversion.viaversion.api.type.Types;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 public class ParticleRewriter<C extends ClientboundPacketType> implements com.viaversion.viaversion.api.rewriter.ParticleRewriter {
 
@@ -215,6 +221,72 @@ public class ParticleRewriter<C extends ClientboundPacketType> implements com.vi
                 wrapper.passthrough(Types.VAR_INT); // Weight
             }
         });
+    }
+
+    public void registerExplode26_4(final C packetType) {
+        protocol.registerClientbound(packetType, wrapper -> {
+            wrapper.passthrough(Types.DOUBLE); // X
+            wrapper.passthrough(Types.DOUBLE); // Y
+            wrapper.passthrough(Types.DOUBLE); // Z
+            wrapper.passthrough(Types.FLOAT); // Radius
+            wrapper.passthrough(Types.INT); // Block count
+            if (wrapper.passthrough(Types.BOOLEAN)) {
+                passthroughParticle(wrapper); // Explosion particle
+            }
+            if (wrapper.read(Types.BOOLEAN)) {
+                final Holder<SoundEvent> sound = wrapper.read(Types.SOUND_EVENT);
+                final Holder<SoundEvent> mappedSound = rewriteOptionalSound(sound);
+                if (mappedSound != null) {
+                    wrapper.write(Types.BOOLEAN, true);
+                    wrapper.write(Types.SOUND_EVENT, mappedSound);
+                } else {
+                    wrapper.write(Types.BOOLEAN, false);
+                }
+            } else {
+                wrapper.write(Types.BOOLEAN, false);
+            }
+
+            final int blockParticles = wrapper.passthrough(Types.VAR_INT);
+            for (int i = 0; i < blockParticles; i++) {
+                passthroughParticle(wrapper);
+                wrapper.passthrough(Types.FLOAT); // Scaling
+                wrapper.passthrough(Types.FLOAT); // Speed
+                wrapper.passthrough(Types.VAR_INT); // Weight
+            }
+        });
+    }
+
+    public @Nullable Holder<SoundEvent> rewriteOptionalSound(final Holder<SoundEvent> soundHolder) {
+        final MappingData mappingData = protocol.getMappingData();
+        if (mappingData == null) {
+            return soundHolder;
+        }
+
+        if (soundHolder.isDirect()) {
+            final FullMappings fullSoundMappings = mappingData.getFullSoundMappings();
+            if (fullSoundMappings == null) {
+                return soundHolder;
+            }
+
+            final SoundEvent soundEvent = soundHolder.value();
+            final String identifier = soundEvent.identifier();
+            if (fullSoundMappings.id(identifier) != -1) {
+                final String mappedIdentifier = fullSoundMappings.mappedIdentifier(identifier);
+                return mappedIdentifier == null || mappedIdentifier.isEmpty() ? null : Holder.of(soundEvent.withIdentifier(mappedIdentifier));
+            }
+            return soundHolder;
+        }
+
+        final Mappings soundMappings = mappingData.getSoundMappings();
+        if (soundMappings == null) {
+            return soundHolder;
+        }
+
+        final int mappedId = soundMappings.getNewId(soundHolder.id());
+        if (mappedId == -1) {
+            return null;
+        }
+        return mappedId == soundHolder.id() ? soundHolder : Holder.of(mappedId);
     }
 
     public Particle passthroughParticle(final PacketWrapper wrapper) {

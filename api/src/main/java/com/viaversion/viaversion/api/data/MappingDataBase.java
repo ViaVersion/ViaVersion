@@ -63,6 +63,9 @@ public class MappingDataBase implements MappingData {
     protected Mappings enchantmentMappings;
     protected Mappings paintingMappings;
     protected Mappings menuMappings;
+    protected Mappings fluidMappings;
+    protected Mappings mobEffectMappings;
+    protected Mappings potionMappings;
     protected Map<RegistryType, List<TagData>> tags;
     /**
      * Set of block ids that have had type or property changes.
@@ -87,6 +90,9 @@ public class MappingDataBase implements MappingData {
         menuMappings = loadMappings(data, "menus");
         enchantmentMappings = loadMappings(data, "enchantments");
         paintingMappings = loadMappings(data, "paintings");
+        fluidMappings = loadMappings(data, "fluids");
+        mobEffectMappings = loadMappings(data, "mob_effects");
+        potionMappings = loadMappings(data, "potions");
 
         final CompoundTag unmappedIdentifierData = readUnmappedIdentifiersFile("identifiers-" + unmappedVersion + ".nbt");
         final CompoundTag mappedIdentifierData = readMappedIdentifiersFile("identifiers-" + mappedVersion + ".nbt");
@@ -258,6 +264,11 @@ public class MappingDataBase implements MappingData {
     }
 
     @Override
+    public int getNewFluidId(final int id) {
+        return checkValidity(id, fluidMappings.getNewId(id), "fluid");
+    }
+
+    @Override
     public @Nullable List<TagData> getTags(final RegistryType type) {
         return tags != null ? tags.get(type) : null;
     }
@@ -354,6 +365,21 @@ public class MappingDataBase implements MappingData {
     @Override
     public @Nullable Mappings getPaintingMappings() {
         return paintingMappings;
+    }
+
+    @Override
+    public @Nullable Mappings getFluidMappings() {
+        return fluidMappings;
+    }
+
+    @Override
+    public @Nullable Mappings getMobEffectMappings() {
+        return mobEffectMappings;
+    }
+
+    @Override
+    public @Nullable Mappings getPotionMappings() {
+        return potionMappings;
     }
 
     @Override

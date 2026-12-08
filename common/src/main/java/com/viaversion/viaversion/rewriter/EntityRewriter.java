@@ -499,7 +499,15 @@ public abstract class EntityRewriter<C extends ClientboundPacketType, T extends 
         registerLogin1_20_5(packetType, Types.VAR_INT);
     }
 
+    public void registerLogin26_4(final C packetType) {
+        registerLogin(packetType, Types.VAR_INT, false);
+    }
+
     public void registerLogin1_20_5(C packetType, Type<? extends Number> gamemodeType) {
+        registerLogin(packetType, gamemodeType, true);
+    }
+
+    private void registerLogin(final C packetType, final Type<? extends Number> gamemodeType, final boolean hasSeed) {
         protocol.registerClientbound(packetType, wrapper -> {
             final int entityId = wrapper.passthrough(Types.INT);
             wrapper.passthrough(Types.BOOLEAN); // Hardcore
@@ -515,7 +523,9 @@ public abstract class EntityRewriter<C extends ClientboundPacketType, T extends 
             final String world = wrapper.passthrough(Types.STRING);
             trackWorldDataByKey1_20_5(wrapper.user(), dimensionId, world);
 
-            wrapper.passthrough(Types.LONG); // Seed
+            if (hasSeed) {
+                wrapper.passthrough(Types.LONG); // Seed
+            }
             final int gamemode = wrapper.passthrough(gamemodeType).intValue();
             tracker(wrapper.user()).setInstaBuild(gamemode == GameMode.CREATIVE.id());
 
@@ -539,13 +549,23 @@ public abstract class EntityRewriter<C extends ClientboundPacketType, T extends 
         registerRespawn1_20_5(packetType, Types.VAR_INT);
     }
 
+    public void registerRespawn26_4(final C packetType) {
+        registerRespawn(packetType, Types.VAR_INT, false);
+    }
+
     public void registerRespawn1_20_5(C packetType, Type<? extends Number> gamemodeType) {
+        registerRespawn(packetType, gamemodeType, true);
+    }
+
+    private void registerRespawn(final C packetType, final Type<? extends Number> gamemodeType, final boolean hasSeed) {
         protocol.registerClientbound(packetType, wrapper -> {
             final int dimensionId = wrapper.passthrough(Types.VAR_INT);
             final String world = wrapper.passthrough(Types.STRING);
             trackWorldDataByKey1_20_5(wrapper.user(), dimensionId, world); // Tracks world height and name for chunk data and entity (un)tracking
 
-            wrapper.passthrough(Types.LONG); // Seed
+            if (hasSeed) {
+                wrapper.passthrough(Types.LONG); // Seed
+            }
             final int gamemode = wrapper.passthrough(gamemodeType).intValue();
             tracker(wrapper.user()).setInstaBuild(gamemode == GameMode.CREATIVE.id());
         });

@@ -40,6 +40,10 @@ public record SoundEvent(String identifier, @Nullable Float fixedRange) {
         return holder.updateId(soundRewriteFunction, () -> UNKNOWN);
     }
 
+    public static boolean isUnknown(@Nullable final Holder<SoundEvent> holder) {
+        return holder == UNKNOWN;
+    }
+
     public static @Nullable Holder<SoundEvent> rewriteOptionalHolder(@Nullable final Holder<SoundEvent> holder, final Int2IntFunction soundRewriteFunction) {
         if (holder == null) {
             return null;

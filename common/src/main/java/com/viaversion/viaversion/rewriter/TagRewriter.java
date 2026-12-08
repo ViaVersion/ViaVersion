@@ -30,6 +30,8 @@ import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.util.Key;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.ints.IntSet;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -223,11 +225,12 @@ public class TagRewriter<C extends ClientboundPacketType> implements com.viavers
 
             int[] ids = wrapper.read(Types.VAR_INT_ARRAY_PRIMITIVE);
             if (rewriteFunction != null) {
-                // Map ids and filter out new blocks
-                IntList idList = new IntArrayList(ids.length);
-                for (int id : ids) {
-                    int mappedId = rewriteFunction.rewrite(id);
-                    if (mappedId != -1) {
+                // Map ids, filter out unmapped entries, and deduplicate merged ids
+                final IntList idList = new IntArrayList(ids.length);
+                final IntSet seen = new IntOpenHashSet(ids.length);
+                for (final int id : ids) {
+                    final int mappedId = rewriteFunction.rewrite(id);
+                    if (mappedId != -1 && seen.add(mappedId)) {
                         idList.add(mappedId);
                     }
                 }
@@ -298,7 +301,8 @@ public class TagRewriter<C extends ClientboundPacketType> implements com.viavers
             case ITEM -> mappingData != null && !Mappings.isIntIdIdentity(mappingData.getItemMappings())? mappingData::getNewItemId : null;
             case ENCHANTMENT -> mappingData != null && !Mappings.isIntIdIdentity(mappingData.getEnchantmentMappings()) ? mappingData.getEnchantmentMappings()::getNewId : null;
             case ENTITY -> protocol.getEntityRewriter() != null ? protocol.getEntityRewriter()::newEntityId : null;
-            case FLUID, GAME_EVENT, DAMAGE_TYPE, BANNER_PATTERN -> null;
+            case FLUID -> mappingData != null && !Mappings.isIntIdIdentity(mappingData.getFluidMappings()) ? mappingData::getNewFluidId : null;
+            case GAME_EVENT, DAMAGE_TYPE, BANNER_PATTERN -> null;
         };
     }
 }

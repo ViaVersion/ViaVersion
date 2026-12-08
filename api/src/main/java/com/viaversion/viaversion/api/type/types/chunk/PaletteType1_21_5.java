@@ -36,18 +36,22 @@ public final class PaletteType1_21_5 extends PaletteType1_18 {
         super(type, globalPaletteBits);
     }
 
+    public PaletteType1_21_5(final PaletteType type, final int size, final int highestBitsPerValue, final int globalPaletteBits) {
+        super(type, size, highestBitsPerValue, globalPaletteBits);
+    }
+
     @Override
-    protected void readValues(final ByteBuf buffer, final int bitsPerValue, final DataPaletteImpl palette) {
+    protected void readValues(final ByteBuf buffer, final int bitsPerValue, final boolean globalPalette, final DataPaletteImpl palette) {
         if (bitsPerValue == 0) {
             return;
         }
 
         final int valuesPerLong = (char) (64 / bitsPerValue);
-        final int expectedLength = (type.size() + valuesPerLong - 1) / valuesPerLong;
+        final int expectedLength = (size + valuesPerLong - 1) / valuesPerLong;
         final long[] values = LongArrayType.readFixedLength(buffer, expectedLength);
         if (values.length != 0) {
-            if (bitsPerValue == globalPaletteBits) {
-                CompactArrayUtil.iterateCompactArrayWithPadding(bitsPerValue, type.size(), values, palette::setIdAt);
+            if (globalPalette) {
+                CompactArrayUtil.iterateCompactArrayWithPadding(bitsPerValue, size, values, palette::setIdAt);
             } else {
                 palette.setPaletteIndexes(values, bitsPerValue, valuesPerLong);
             }
@@ -55,12 +59,12 @@ public final class PaletteType1_21_5 extends PaletteType1_18 {
     }
 
     @Override
-    protected void writeValues(final ByteBuf buffer, final DataPalette palette, final int bitsPerValue) {
+    protected void writeValues(final ByteBuf buffer, final DataPalette palette, final int bitsPerValue, final boolean globalPalette) {
         if (bitsPerValue == 0) {
             return;
         }
 
-        final long[] values = palette.createPackedValues(bitsPerValue, type.size(), bitsPerValue == globalPaletteBits);
+        final long[] values = palette.createPackedValues(bitsPerValue, size, globalPalette);
         LongArrayType.writeFixedLength(buffer, values);
     }
 

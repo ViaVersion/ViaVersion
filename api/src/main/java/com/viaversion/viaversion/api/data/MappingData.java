@@ -119,6 +119,15 @@ public interface MappingData {
     int getOldSoundId(int i);
 
     /**
+     * Returns the mapped fluid id, or 0 if unmapped.
+     *
+     * @param id unmapped fluid id
+     * @return mapped fluid id, or 0 if unmapped
+     * @throws NullPointerException if this mappingdata does not hold fluid mappings
+     */
+    int getNewFluidId(int id);
+
+    /**
      * Returns a list of tags to send if present.
      *
      * @param type registry tag type
@@ -160,6 +169,12 @@ public interface MappingData {
     @Nullable Mappings getEnchantmentMappings();
 
     @Nullable Mappings getPaintingMappings();
+
+    @Nullable Mappings getFluidMappings();
+
+    @Nullable Mappings getMobEffectMappings();
+
+    @Nullable Mappings getPotionMappings();
 
     @Nullable FullMappings getBlockEntityMappings();
 

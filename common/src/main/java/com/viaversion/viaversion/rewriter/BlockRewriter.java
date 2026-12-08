@@ -166,14 +166,18 @@ public class BlockRewriter<C extends ClientboundPacketType> implements MappingDa
     }
 
     public void registerLevelEvent1_13(C packetType) {
-        registerLevelEvent(packetType, 1010, 2001);
+        registerLevelEvent(packetType, 1010, 2001, -1);
     }
 
     public void registerLevelEvent1_21(C packetType) {
-        registerLevelEvent(packetType, -1, 2001);
+        registerLevelEvent(packetType, -1, 2001, -1);
     }
 
-    private void registerLevelEvent(C packetType, int playRecordId, int blockBreakId) {
+    public void registerLevelEvent26_4(C packetType) {
+        registerLevelEvent(packetType, -1, 2001, 2014);
+    }
+
+    private void registerLevelEvent(C packetType, int playRecordId, int blockBreakId, int silentBlockBreakId) {
         final MappingData mappingData = protocol.getMappingData();
         if (mappingData == null
             || Mappings.isIntIdIdentity(mappingData.getItemMappings()) && Mappings.isIntIdIdentity(mappingData.getBlockStateMappings())) {
@@ -186,7 +190,7 @@ public class BlockRewriter<C extends ClientboundPacketType> implements MappingDa
             final int data = wrapper.read(Types.INT);
             if (playRecordId != -1 && id == playRecordId && mappingData.getItemMappings() != null) {
                 wrapper.write(Types.INT, mappingData.getNewItemId(data));
-            } else if (id == blockBreakId && mappingData.getBlockStateMappings() != null) {
+            } else if ((id == blockBreakId || (silentBlockBreakId != -1 && id == silentBlockBreakId)) && mappingData.getBlockStateMappings() != null) {
                 wrapper.write(Types.INT, mappingData.getNewBlockStateId(data));
             } else {
                 wrapper.write(Types.INT, data);
