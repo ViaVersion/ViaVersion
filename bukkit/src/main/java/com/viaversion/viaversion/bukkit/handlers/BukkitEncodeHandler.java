@@ -20,11 +20,14 @@ package com.viaversion.viaversion.bukkit.handlers;
 import com.viaversion.viaversion.api.Via;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.platform.ViaInjector;
+import com.viaversion.viaversion.api.protocol.packet.State;
+import com.viaversion.viaversion.bukkit.providers.BukkitLoginCompressionProvider;
 import com.viaversion.viaversion.bukkit.util.NMSUtil;
 import com.viaversion.viaversion.exception.CancelCodecException;
 import com.viaversion.viaversion.exception.CancelEncoderException;
 import com.viaversion.viaversion.exception.InformativeException;
 import com.viaversion.viaversion.platform.ViaEncodeHandler;
+import com.viaversion.viaversion.protocols.v26_3to26_4.storage.EarlyLoginCompression;
 import com.viaversion.viaversion.util.ByteBufUtil;
 import com.viaversion.viaversion.util.PipelineUtil;
 import io.netty.buffer.ByteBuf;
@@ -54,12 +57,19 @@ public final class BukkitEncodeHandler extends ViaEncodeHandler {
             return;
         }
 
+        if (connection.getProtocolInfo().getServerState() == State.LOGIN) {
+            BukkitLoginCompressionProvider.holdCompression(connection, ctx.pipeline());
+        }
+
         final ByteBuf transformedBuf = ByteBufUtil.copy(ctx.alloc(), bytebuf);
         try {
             final boolean needsCompression = !handledCompression && connection.getProtocolInfo().compressionEnabled() && handleCompressionOrder(ctx, transformedBuf);
+            final EarlyLoginCompression earlyCompression = EarlyLoginCompression.active(connection, connection.getProtocolInfo().getServerState());
             connection.transformClientbound(transformedBuf, CancelEncoderException::generate);
             if (needsCompression) {
                 recompress(ctx, transformedBuf);
+            } else if (earlyCompression != null) {
+                earlyCompression.compress(transformedBuf);
             }
 
             out.add(transformedBuf.retain());

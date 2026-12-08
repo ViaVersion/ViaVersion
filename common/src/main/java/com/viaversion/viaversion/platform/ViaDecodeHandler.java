@@ -19,8 +19,10 @@ package com.viaversion.viaversion.platform;
 
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.platform.ViaChannelHandler;
+import com.viaversion.viaversion.api.protocol.packet.State;
 import com.viaversion.viaversion.exception.CancelCodecException;
 import com.viaversion.viaversion.exception.CancelDecoderException;
+import com.viaversion.viaversion.protocols.v26_3to26_4.storage.EarlyLoginCompression;
 import com.viaversion.viaversion.util.ByteBufUtil;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandler;
@@ -51,7 +53,15 @@ public class ViaDecodeHandler extends MessageToMessageDecoder<ByteBuf> implement
 
         final ByteBuf transformedBuf = ByteBufUtil.copy(ctx.alloc(), buf);
         try {
+            final EarlyLoginCompression earlyCompression = EarlyLoginCompression.active(connection, connection.getProtocolInfo().getClientState());
+            if (earlyCompression != null) {
+                earlyCompression.decompress(transformedBuf);
+            }
             connection.transformIncoming(transformedBuf, CancelDecoderException::generate);
+            if (earlyCompression != null && connection.getProtocolInfo().getClientState() != State.LOGIN) {
+                // The server enables its own compression after the login has been acknowledged
+                connection.remove(EarlyLoginCompression.class);
+            }
             out.add(transformedBuf.retain());
         } finally {
             transformedBuf.release();

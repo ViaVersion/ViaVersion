@@ -20,6 +20,8 @@ package com.viaversion.viaversion.bukkit.handlers;
 import com.viaversion.viaversion.api.Via;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.platform.ViaInjector;
+import com.viaversion.viaversion.api.protocol.packet.State;
+import com.viaversion.viaversion.bukkit.providers.BukkitLoginCompressionProvider;
 import com.viaversion.viaversion.bukkit.util.NMSUtil;
 import com.viaversion.viaversion.exception.CancelCodecException;
 import com.viaversion.viaversion.exception.InformativeException;
@@ -63,6 +65,9 @@ public final class BukkitDecodeHandler extends ViaDecodeHandler {
             final ChannelPipeline pipeline = ctx.pipeline();
             pipeline.addAfter(BukkitChannelInitializer.MINECRAFT_COMPRESSOR, injector.getEncoderName(), pipeline.remove(injector.getEncoderName()));
             pipeline.addAfter(BukkitChannelInitializer.MINECRAFT_DECOMPRESSOR, injector.getDecoderName(), pipeline.remove(injector.getDecoderName()));
+            if (connection.getProtocolInfo().getServerState() == State.LOGIN) {
+                BukkitLoginCompressionProvider.holdCompression(connection, pipeline);
+            }
         }
         super.userEventTriggered(ctx, event);
     }

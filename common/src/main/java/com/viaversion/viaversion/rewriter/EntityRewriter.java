@@ -499,6 +499,29 @@ public abstract class EntityRewriter<C extends ClientboundPacketType, T extends 
         registerLogin1_20_5(packetType, Types.VAR_INT);
     }
 
+    public void registerLogin26_4(C packetType) {
+        protocol.registerClientbound(packetType, wrapper -> {
+            final int entityId = wrapper.passthrough(Types.INT);
+            wrapper.passthrough(Types.BOOLEAN); // Hardcore
+            wrapper.passthrough(Types.STRING_ARRAY); // World List
+            wrapper.passthrough(Types.VAR_INT); // Max players
+            wrapper.passthrough(Types.VAR_INT); // View distance
+            wrapper.passthrough(Types.VAR_INT); // Simulation distance
+            wrapper.passthrough(Types.BOOLEAN); // Reduced debug info
+            wrapper.passthrough(Types.BOOLEAN); // Show death screen
+            wrapper.passthrough(Types.BOOLEAN); // Limited crafting
+
+            final int dimensionId = wrapper.passthrough(Types.VAR_INT);
+            final String world = wrapper.passthrough(Types.STRING);
+            trackWorldDataByKey1_20_5(wrapper.user(), dimensionId, world);
+
+            final int gamemode = wrapper.passthrough(Types.VAR_INT);
+            tracker(wrapper.user()).setInstaBuild(gamemode == GameMode.CREATIVE.id());
+
+            trackPlayer(wrapper.user(), entityId);
+        });
+    }
+
     public void registerLogin1_20_5(C packetType, Type<? extends Number> gamemodeType) {
         protocol.registerClientbound(packetType, wrapper -> {
             final int entityId = wrapper.passthrough(Types.INT);
@@ -537,6 +560,17 @@ public abstract class EntityRewriter<C extends ClientboundPacketType, T extends 
 
     public void registerRespawn26_3(C packetType) {
         registerRespawn1_20_5(packetType, Types.VAR_INT);
+    }
+
+    public void registerRespawn26_4(C packetType) {
+        protocol.registerClientbound(packetType, wrapper -> {
+            final int dimensionId = wrapper.passthrough(Types.VAR_INT);
+            final String world = wrapper.passthrough(Types.STRING);
+            trackWorldDataByKey1_20_5(wrapper.user(), dimensionId, world); // Tracks world height and name for chunk data and entity (un)tracking
+
+            final int gamemode = wrapper.passthrough(Types.VAR_INT);
+            tracker(wrapper.user()).setInstaBuild(gamemode == GameMode.CREATIVE.id());
+        });
     }
 
     public void registerRespawn1_20_5(C packetType, Type<? extends Number> gamemodeType) {

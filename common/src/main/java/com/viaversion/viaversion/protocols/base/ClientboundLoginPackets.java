@@ -26,7 +26,8 @@ public enum ClientboundLoginPackets implements BaseClientboundPacket {
     LOGIN_FINISHED, // 0x02
     LOGIN_COMPRESSION, // 0x03
     CUSTOM_QUERY, // 0x04
-    COOKIE_REQUEST; // 0x05
+    COOKIE_REQUEST, // 0x05
+    APPLY_OPTIONS; // 0x06
 
     @Deprecated(forRemoval = true)
     public static final ClientboundLoginPackets GAME_PROFILE = LOGIN_FINISHED;

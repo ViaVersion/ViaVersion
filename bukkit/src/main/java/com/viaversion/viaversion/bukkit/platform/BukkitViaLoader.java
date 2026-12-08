@@ -38,6 +38,7 @@ import com.viaversion.viaversion.bukkit.listeners.v1_8to1_9.PaperPatch;
 import com.viaversion.viaversion.bukkit.providers.BukkitAckSequenceProvider;
 import com.viaversion.viaversion.bukkit.providers.BukkitBlockConnectionProvider;
 import com.viaversion.viaversion.bukkit.providers.BukkitInventoryQuickMoveProvider;
+import com.viaversion.viaversion.bukkit.providers.BukkitLoginCompressionProvider;
 import com.viaversion.viaversion.bukkit.providers.BukkitPickItemProvider;
 import com.viaversion.viaversion.bukkit.providers.BukkitViaMovementTransmitter;
 import com.viaversion.viaversion.protocols.v1_11_1to1_12.provider.InventoryQuickMoveProvider;
@@ -47,6 +48,7 @@ import com.viaversion.viaversion.protocols.v1_18_2to1_19.provider.AckSequencePro
 import com.viaversion.viaversion.protocols.v1_21_2to1_21_4.provider.PickItemProvider;
 import com.viaversion.viaversion.protocols.v1_8to1_9.provider.HandItemProvider;
 import com.viaversion.viaversion.protocols.v1_8to1_9.provider.MovementTransmitterProvider;
+import com.viaversion.viaversion.protocols.v26_3to26_4.provider.LoginCompressionProvider;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -191,6 +193,9 @@ public class BukkitViaLoader implements ViaPlatformLoader {
         }
         if (serverProtocolVersion.olderThan(ProtocolVersion.v1_21_4)) {
             Via.getManager().getProviders().use(PickItemProvider.class, new BukkitPickItemProvider(plugin));
+        }
+        if (serverProtocolVersion.olderThan(ProtocolVersion.v26_4)) {
+            Via.getManager().getProviders().use(LoginCompressionProvider.class, new BukkitLoginCompressionProvider());
         }
     }
 

@@ -44,6 +44,7 @@ public class TagRewriter<C extends ClientboundPacketType> implements com.viavers
     private static final int[] EMPTY_ARRAY = {};
     private final Map<RegistryType, List<TagData>> toAdd = new EnumMap<>(RegistryType.class);
     private final Map<RegistryType, Map<String, String>> toRename = new EnumMap<>(RegistryType.class);
+    private final Map<RegistryType, Map<String, List<String>>> toCopy = new EnumMap<>(RegistryType.class);
     private final Map<RegistryType, Set<String>> toRemove = new EnumMap<>(RegistryType.class);
     private final Set<String> toRemoveRegistries = new HashSet<>();
     private final Protocol<C, ?, ?, ?> protocol;
@@ -80,6 +81,11 @@ public class TagRewriter<C extends ClientboundPacketType> implements com.viavers
     @Override
     public void renameTag(final RegistryType type, final String tagId, final String renameTo) {
         toRename.computeIfAbsent(type, t -> new HashMap<>()).put(Key.stripMinecraftNamespace(tagId), renameTo);
+    }
+
+    @Override
+    public void copyTag(final RegistryType type, final String tagId, final String copyTo) {
+        toCopy.computeIfAbsent(type, t -> new HashMap<>()).computeIfAbsent(Key.stripMinecraftNamespace(tagId), t -> new ArrayList<>()).add(copyTo);
     }
 
     @Override
@@ -198,7 +204,7 @@ public class TagRewriter<C extends ClientboundPacketType> implements com.viavers
     }
 
     public void handle(PacketWrapper wrapper, RegistryType registryType) {
-        handle(wrapper, getRewriter(registryType), getNewTags(registryType), toRename.get(registryType), toRemove.get(registryType));
+        handle(wrapper, getRewriter(registryType), getNewTags(registryType), toRename.get(registryType), toRemove.get(registryType), toCopy.get(registryType));
     }
 
     protected void handle(
@@ -208,12 +214,25 @@ public class TagRewriter<C extends ClientboundPacketType> implements com.viavers
         @Nullable Map<String, String> tagsToRename,
         @Nullable Set<String> tagsToRemove
     ) {
+        handle(wrapper, rewriteFunction, newTags, tagsToRename, tagsToRemove, null);
+    }
+
+    protected void handle(
+        PacketWrapper wrapper,
+        @Nullable IdRewriteFunction rewriteFunction,
+        @Nullable List<TagData> newTags,
+        @Nullable Map<String, String> tagsToRename,
+        @Nullable Set<String> tagsToRemove,
+        @Nullable Map<String, List<String>> tagsToCopy
+    ) {
         final int tagsSize = wrapper.read(Types.VAR_INT);
         final List<TagData> tags = new ArrayList<>(newTags != null ? tagsSize + newTags.size() : tagsSize);
         final Set<String> currentTags = new HashSet<>(tagsSize);
 
+        final List<TagData> copiedTags = tagsToCopy != null ? new ArrayList<>() : null;
         for (int i = 0; i < tagsSize; i++) {
             String key = wrapper.read(Types.STRING);
+            final List<String> copies = tagsToCopy != null ? tagsToCopy.get(Key.stripMinecraftNamespace(key)) : null;
             if (tagsToRename != null) {
                 String renamedKey = tagsToRename.get(Key.stripMinecraftNamespace(key));
                 if (renamedKey != null) {
@@ -237,6 +256,19 @@ public class TagRewriter<C extends ClientboundPacketType> implements com.viavers
 
             tags.add(new TagData(key, ids));
             currentTags.add(Key.stripMinecraftNamespace(key));
+            if (copies != null) {
+                for (final String copy : copies) {
+                    copiedTags.add(new TagData(copy, ids.clone()));
+                }
+            }
+        }
+
+        if (copiedTags != null) {
+            for (final TagData tag : copiedTags) {
+                if (currentTags.add(Key.stripMinecraftNamespace(tag.identifier()))) {
+                    tags.add(tag);
+                }
+            }
         }
 
         if (tagsToRemove != null) {

@@ -37,6 +37,15 @@ public interface TagRewriter extends MappingDataListener {
     void renameTag(RegistryType type, String tagId, String renameTo);
 
     /**
+     * Adds a copy of the given tag under another name, using the original tag before it is renamed.
+     *
+     * @param type   registry type
+     * @param tagId  tag to copy
+     * @param copyTo name of the copied tag
+     */
+    void copyTag(RegistryType type, String tagId, String copyTo);
+
+    /**
      * Adds an empty tag (since the client crashes if a checked tag is not registered).
      *
      * @param tagType registry tag type

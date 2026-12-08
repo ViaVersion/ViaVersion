@@ -34,7 +34,8 @@ public final class DefaultRegistrations {
                 .to(ProtocolVersion.v1_21_4, EntityRegistrations::registerEntityPackets1_20_5)
                 .to(ProtocolVersion.v1_21_9, EntityRegistrations::registerEntityPackets1_21_4)
                 .to(ProtocolVersion.v26_3, EntityRegistrations::registerEntityPackets1_21_9)
-                .since(EntityRegistrations::registerEntityPackets26_3)
+                .to(ProtocolVersion.v26_4, EntityRegistrations::registerEntityPackets26_3)
+                .since(EntityRegistrations::registerEntityPackets26_4)
             )
 
             .ranges(ItemRegistrations::item, ProtocolVersion.v1_13, b -> b
@@ -74,7 +75,8 @@ public final class DefaultRegistrations {
                 .to(ProtocolVersion.v1_21_4, ParticleRegistrations::registerParticlePackets1_21_2)
                 .to(ProtocolVersion.v1_21_9, ParticleRegistrations::registerParticlePackets1_21_4)
                 .to(ProtocolVersion.v26_3, ParticleRegistrations::registerParticlePackets1_21_9)
-                .since(ParticleRegistrations::registerParticlePackets26_3)
+                .to(ProtocolVersion.v26_4, ParticleRegistrations::registerParticlePackets26_3)
+                .since(ParticleRegistrations::registerParticlePackets26_4)
             )
 
             .ranges(TextComponentRegistrations::text, ProtocolVersion.v1_12_2, b -> b
@@ -108,7 +110,10 @@ public final class DefaultRegistrations {
             .since(ProtocolVersion.v1_14, RegistryRegistrations::registerStopSound1_14)
 
             .since(ProtocolVersion.v1_13, RegistryRegistrations::registerStatistics1_13)
-            .since(ProtocolVersion.v1_19, RegistryRegistrations::registerCommands1_19)
+            .ranges(ProtocolVersion.v1_19, b -> b
+                .to(ProtocolVersion.v26_4, RegistryRegistrations::registerCommands1_19)
+                .since(RegistryRegistrations::registerCommands26_4)
+            )
             .since(ProtocolVersion.v1_20_2, ConfigurationRegistrations::registerConfigurationStateSwitching)
             .since(ProtocolVersion.v1_21, RegistryRegistrations::registerRegistryData1_21)
             .since(ProtocolVersion.v1_21, RegistryRegistrations::registerAttributes1_21)

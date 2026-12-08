@@ -25,6 +25,7 @@ import com.viaversion.viaversion.api.protocol.packet.ClientboundPacketType;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
 import com.viaversion.viaversion.api.protocol.remapper.PacketHandler;
 import com.viaversion.viaversion.api.type.Types;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 public class SoundRewriter<C extends ClientboundPacketType> {
     protected final Protocol<C, ?, ?, ?> protocol;
@@ -140,6 +141,39 @@ public class SoundRewriter<C extends ClientboundPacketType> {
             wrapper.cancel();
         }
         return soundEventHolder;
+    }
+
+    /**
+     * Rewrites an optional sound event holder, writing an empty value if the sound has been removed.
+     *
+     * @param wrapper packet wrapper
+     */
+    public void handleOptionalSoundHolder(final PacketWrapper wrapper) {
+        final Holder<SoundEvent> soundEventHolder = wrapper.read(Types.OPTIONAL_SOUND_EVENT);
+        wrapper.write(Types.OPTIONAL_SOUND_EVENT, soundEventHolder != null ? rewriteSoundHolder(soundEventHolder) : null);
+    }
+
+    /**
+     * Rewrites the given sound event holder.
+     *
+     * @param soundEventHolder sound event holder
+     * @return the rewritten sound event holder, or null if the sound has been removed
+     */
+    public @Nullable Holder<SoundEvent> rewriteSoundHolder(final Holder<SoundEvent> soundEventHolder) {
+        if (soundEventHolder.isDirect()) {
+            final SoundEvent soundEvent = soundEventHolder.value();
+            final String mappedIdentifier = protocol.getMappingData().getFullSoundMappings().mappedIdentifier(soundEvent.identifier());
+            if (mappedIdentifier == null) {
+                return soundEventHolder;
+            }
+            return !mappedIdentifier.isEmpty() ? Holder.of(soundEvent.withIdentifier(mappedIdentifier)) : null;
+        }
+
+        final int mappedId = protocol.getMappingData().getSoundMappings().getNewId(soundEventHolder.id());
+        if (mappedId == -1) {
+            return null;
+        }
+        return mappedId != soundEventHolder.id() ? Holder.of(mappedId) : soundEventHolder;
     }
 
     public PacketHandler getSoundHandler() {

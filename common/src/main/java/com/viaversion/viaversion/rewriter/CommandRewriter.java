@@ -35,7 +35,7 @@ import org.checkerframework.checker.nullness.qual.Nullable;
  */
 public class CommandRewriter<C extends ClientboundPacketType> {
 
-    private static final Set<String> REGISTRY_ARGUMENT_TYPES = Set.of("resource", "resource_key", "resource_or_tag", "resource_or_tag_key", "resource_selector");
+    protected static final Set<String> REGISTRY_ARGUMENT_TYPES = Set.of("resource", "resource_key", "resource_or_tag", "resource_or_tag_key", "resource_selector");
     protected final Protocol<C, ?, ?, ?> protocol;
     protected final Map<String, CommandArgumentConsumer> parserHandlers = new HashMap<>();
 
@@ -203,7 +203,7 @@ public class CommandRewriter<C extends ClientboundPacketType> {
         return protocol.getMappingData().getArgumentTypeMappings().mappedId(mappedArgumentType);
     }
 
-    private int mapInvalidArgumentType(final int id) {
+    protected int mapInvalidArgumentType(final int id) {
         if (id < 0) {
             return id;
         }
