@@ -407,11 +407,15 @@ public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket
             return host;
         }
 
-        final int queryStart = host.indexOf('?');
+        final int forwardedStart = host.indexOf('\0'); // Bungee's forwarding data
+        final String hostPart = forwardedStart == -1 ? host : host.substring(0, forwardedStart);
+        final int queryStart = hostPart.indexOf('?');
         if (queryStart == -1) {
             return host;
         }
-        return host.substring(0, queryStart);
+
+        final String stripped = hostPart.substring(0, queryStart);
+        return forwardedStart == -1 ? stripped : stripped + host.substring(forwardedStart);
     }
 
     private void handleTransfer(final PacketWrapper wrapper) {
