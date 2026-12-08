@@ -277,7 +277,8 @@ public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket
         registerClientbound(State.LOGIN, ClientboundLoginPackets.SETUP_COMPRESSION, wrapper -> {
             if (!wrapper.user().isClientSide()) {
                 // Servers enable compression once this packet has been sent, hold that back until the client has acknowledged it
-                final CompressionOptionsHandler handler = new CompressionOptionsHandler(COMPRESSION_OPTION);
+                final int threshold = wrapper.passthrough(Types.VAR_INT);
+                final CompressionOptionsHandler handler = new CompressionOptionsHandler(COMPRESSION_OPTION, threshold);
                 wrapper.user().getChannel().pipeline().addBefore(Via.getManager().getInjector().getEncoderName(), CompressionOptionsHandler.NAME, handler);
                 return;
             }

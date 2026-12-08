@@ -21,6 +21,7 @@ import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.protocols.base.ClientboundLoginPackets;
 import com.viaversion.viaversion.protocols.base.ServerboundLoginPackets;
 import io.netty.buffer.ByteBuf;
+import io.netty.buffer.ByteBufAllocator;
 import io.netty.channel.ChannelDuplexHandler;
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
@@ -30,6 +31,7 @@ import io.netty.channel.ChannelPipeline;
 import io.netty.channel.ChannelPromise;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.zip.Deflater;
 
 // Vanilla enables compression in the send promise, Paper and Velocity enable compression right after the write.
 // Make sure whichever way it is done, it works.
@@ -39,11 +41,13 @@ public final class CompressionOptionsHandler extends ChannelDuplexHandler {
     private static final String ACKNOWLEDGEMENT_NAME = "via-compression-options-ack";
     private final Set<String> initialHandlers = new HashSet<>();
     private final byte compressionOption;
+    private final int threshold;
     private ChannelPromise compressionPromise;
     private boolean compressionEnabled;
 
-    public CompressionOptionsHandler(final byte compressionOption) {
+    public CompressionOptionsHandler(final byte compressionOption, final int threshold) {
         this.compressionOption = compressionOption;
+        this.threshold = threshold;
     }
 
     @Override
@@ -76,11 +80,38 @@ public final class CompressionOptionsHandler extends ChannelDuplexHandler {
             return;
         }
 
-        final ByteBuf prefixed = ctx.alloc().buffer(buf.readableBytes() + 1);
-        prefixed.writeByte(0); // Data length, 0 for uncompressed
-        prefixed.writeBytes(buf);
+        final ByteBuf framed;
+        if (buf.readableBytes() < threshold) {
+            framed = ctx.alloc().buffer(buf.readableBytes() + 1);
+            framed.writeByte(0); // Data length, 0 for uncompressed
+            framed.writeBytes(buf);
+        } else {
+            framed = compress(ctx.alloc(), buf);
+        }
         buf.release();
-        ctx.write(prefixed, promise);
+        ctx.write(framed, promise);
+    }
+
+    private static ByteBuf compress(final ByteBufAllocator alloc, final ByteBuf buf) {
+        final byte[] input = new byte[buf.readableBytes()];
+        buf.readBytes(input);
+
+        final ByteBuf compressed = alloc.buffer();
+        Types.VAR_INT.writePrimitive(compressed, input.length);
+
+        final Deflater deflater = new Deflater();
+        try {
+            deflater.setInput(input);
+            deflater.finish();
+
+            final byte[] output = new byte[8192];
+            while (!deflater.finished()) {
+                compressed.writeBytes(output, 0, deflater.deflate(output));
+            }
+        } finally {
+            deflater.end();
+        }
+        return compressed;
     }
 
     @Override
