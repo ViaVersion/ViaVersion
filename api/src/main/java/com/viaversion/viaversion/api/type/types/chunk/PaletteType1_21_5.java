@@ -22,11 +22,8 @@
  */
 package com.viaversion.viaversion.api.type.types.chunk;
 
-import com.viaversion.viaversion.api.minecraft.chunks.DataPalette;
-import com.viaversion.viaversion.api.minecraft.chunks.DataPaletteImpl;
 import com.viaversion.viaversion.api.minecraft.chunks.PaletteType;
 import com.viaversion.viaversion.api.type.types.LongArrayType;
-import com.viaversion.viaversion.util.CompactArrayUtil;
 import io.netty.buffer.ByteBuf;
 
 // Values are written without the explicit length, as the length is always known
@@ -41,30 +38,12 @@ public final class PaletteType1_21_5 extends PaletteType1_18 {
     }
 
     @Override
-    protected void readValues(final ByteBuf buffer, final int bitsPerValue, final DataPaletteImpl palette) {
-        if (bitsPerValue == 0) {
-            return;
-        }
-
-        final int valuesPerLong = (char) (64 / bitsPerValue);
-        final int expectedLength = (entryCount + valuesPerLong - 1) / valuesPerLong;
-        final long[] values = LongArrayType.readFixedLength(buffer, expectedLength);
-        if (values.length != 0) {
-            if (bitsPerValue == globalPaletteBits) {
-                CompactArrayUtil.iterateCompactArrayWithPadding(bitsPerValue, entryCount, values, palette::setIdAt);
-            } else {
-                palette.setPaletteIndexes(values, bitsPerValue, valuesPerLong);
-            }
-        }
+    protected long[] readValues(final ByteBuf buffer, final int expectedLength) {
+        return expectedLength != 0 ? LongArrayType.readFixedLength(buffer, expectedLength) : EMPTY_VALUES;
     }
 
     @Override
-    protected void writeValues(final ByteBuf buffer, final DataPalette palette, final int bitsPerValue) {
-        if (bitsPerValue == 0) {
-            return;
-        }
-
-        final long[] values = palette.createPackedValues(bitsPerValue, entryCount, bitsPerValue == globalPaletteBits);
+    protected void writeValues(final ByteBuf buffer, final long[] values) {
         LongArrayType.writeFixedLength(buffer, values);
     }
 

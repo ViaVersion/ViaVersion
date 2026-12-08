@@ -32,6 +32,7 @@ import com.viaversion.viaversion.util.MathUtil;
 import io.netty.buffer.ByteBuf;
 
 public class PaletteType1_18 extends PaletteTypeBase {
+    protected static final long[] EMPTY_VALUES = new long[0];
     protected final int globalPaletteBits;
     protected final PaletteType type;
     protected final int entryCount;
@@ -62,18 +63,19 @@ public class PaletteType1_18 extends PaletteTypeBase {
             // Single value storage
             palette = new DataPaletteImpl(entryCount, 1);
             palette.addId(Types.VAR_INT.readPrimitive(buffer));
-            readValues(buffer, 0, palette);
+            readValues(buffer, 0);
             return palette;
         }
 
-        if (bitsPerValue < 0 || bitsPerValue > highestBitsPerValue) {
+        final boolean globalPalette = bitsPerValue < 0 || bitsPerValue > highestBitsPerValue;
+        if (globalPalette) {
             bitsPerValue = globalPaletteBits;
         } else if (type == PaletteType.BLOCKS && bitsPerValue < 4) {
             bitsPerValue = 4; // Linear block palette values are always 4 bits
         }
 
         // Read palette
-        if (bitsPerValue != globalPaletteBits) {
+        if (!globalPalette) {
             final int paletteLength = Types.VAR_INT.readPrimitive(buffer);
             palette = new DataPaletteImpl(entryCount, paletteLength);
             for (int i = 0; i < paletteLength; i++) {
@@ -84,25 +86,26 @@ public class PaletteType1_18 extends PaletteTypeBase {
         }
 
         // Read values
-        readValues(buffer, bitsPerValue, palette);
-        return palette;
-    }
-
-    protected void readValues(final ByteBuf buffer, final int bitsPerValue, final DataPaletteImpl palette) {
-        final long[] values = Types.LONG_ARRAY_PRIMITIVE.read(buffer);
-        if (values.length == 0 || bitsPerValue == 0) {
-            return;
+        if (bitsPerValue == 0) {
+            readValues(buffer, 0);
+            return palette;
         }
 
-        final int valuesPerLong = (char) (64 / bitsPerValue);
+        final int valuesPerLong = 64 / bitsPerValue;
         final int expectedLength = (entryCount + valuesPerLong - 1) / valuesPerLong;
+        final long[] values = readValues(buffer, expectedLength);
         if (values.length == expectedLength) {
-            if (bitsPerValue == globalPaletteBits) {
+            if (globalPalette) {
                 CompactArrayUtil.iterateCompactArrayWithPadding(bitsPerValue, entryCount, values, palette::setIdAt);
             } else {
                 palette.setPaletteIndexes(values, bitsPerValue, valuesPerLong);
             }
         }
+        return palette;
+    }
+
+    protected long[] readValues(final ByteBuf buffer, final int expectedLength) {
+        return Types.LONG_ARRAY_PRIMITIVE.read(buffer);
     }
 
     @Override
@@ -112,14 +115,15 @@ public class PaletteType1_18 extends PaletteTypeBase {
             // Single value palette
             buffer.writeByte(0); // 0 bit storage
             Types.VAR_INT.writePrimitive(buffer, palette.idByIndex(0));
-            writeValues(buffer, palette, 0);
+            writeValues(buffer, EMPTY_VALUES);
             return;
         }
 
+        final boolean globalPalette = needsGlobalPalette(size);
         final int bitsPerValue = bitsPerValue(size);
         buffer.writeByte(bitsPerValue);
 
-        if (bitsPerValue != globalPaletteBits) {
+        if (!globalPalette) {
             // Write palette
             Types.VAR_INT.writePrimitive(buffer, size);
             for (int i = 0; i < size; i++) {
@@ -127,28 +131,25 @@ public class PaletteType1_18 extends PaletteTypeBase {
             }
         }
 
-        writeValues(buffer, palette, bitsPerValue);
+        writeValues(buffer, palette.createPackedValues(bitsPerValue, entryCount, globalPalette));
     }
 
-    protected void writeValues(final ByteBuf buffer, final DataPalette palette, final int bitsPerValue) {
-        if (bitsPerValue == 0) {
-            // Single value storage with the first palette entry
-            Types.VAR_INT.writePrimitive(buffer, 0);
-            return;
-        }
-
-        final long[] values = palette.createPackedValues(bitsPerValue, entryCount, bitsPerValue == globalPaletteBits);
+    protected void writeValues(final ByteBuf buffer, final long[] values) {
         Types.LONG_ARRAY_PRIMITIVE.write(buffer, values);
     }
 
+    private boolean needsGlobalPalette(final int size) {
+        return size > (1 << highestBitsPerValue);
+    }
+
     private int bitsPerValue(final int size) {
+        if (needsGlobalPalette(size)) {
+            return globalPaletteBits;
+        }
+
         // 1, 2, and 3 bit linear block palettes can't be read by the client
         final int min = type == PaletteType.BLOCKS ? 4 : 1;
-        int bitsPerValue = Math.max(min, MathUtil.ceilLog2(size));
-        if (bitsPerValue > highestBitsPerValue) {
-            bitsPerValue = globalPaletteBits;
-        }
-        return bitsPerValue;
+        return Math.max(min, MathUtil.ceilLog2(size));
     }
 
     @Override
@@ -156,21 +157,20 @@ public class PaletteType1_18 extends PaletteTypeBase {
         // This is a bit of extra work, but worth it to avoid otherwise having to allocate and write to an extra buffer.
         // On top of saving memory, it provides small but measurable speedup compared to writing to a separate buffer and then back
         final int size = palette.size();
-        final int bitsPerValue = bitsPerValue(size);
         final int serializedValuesSize;
         int serializedTypesSize = 0;
         if (size == 1) {
             serializedTypesSize = VarIntType.varIntLength(palette.idByIndex(0));
             serializedValuesSize = serializedValuesSize(0);
         } else {
-            if (bitsPerValue != globalPaletteBits) {
+            if (!needsGlobalPalette(size)) {
                 serializedTypesSize = VarIntType.varIntLength(size);
                 for (int i = 0; i < size; i++) {
                     serializedTypesSize += VarIntType.varIntLength(palette.idByIndex(i));
                 }
             }
 
-            final int valuesPerLong = 64 / bitsPerValue;
+            final int valuesPerLong = 64 / bitsPerValue(size);
             final int values = (entryCount + valuesPerLong - 1) / valuesPerLong;
             serializedValuesSize = serializedValuesSize(values);
         }
