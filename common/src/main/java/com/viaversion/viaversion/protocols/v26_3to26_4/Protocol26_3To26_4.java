@@ -177,12 +177,14 @@ public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket
 
             // Knockback is now sent separately
             if (wrapper.read(Types.BOOLEAN)) {
-                final Vector3d knockback = wrapper.read(Types.VECTOR3D);
+                final double knockbackX = wrapper.read(Types.DOUBLE);
+                final double knockbackY = wrapper.read(Types.DOUBLE);
+                final double knockbackZ = wrapper.read(Types.DOUBLE);
                 final EntityTracker tracker = entityRewriter.tracker(wrapper.user());
                 if (tracker.hasClientEntityId()) {
                     final PacketWrapper addEntityMotion = wrapper.create(ClientboundPackets26_4.ADD_ENTITY_MOTION);
                     addEntityMotion.write(Types.VAR_INT, tracker.clientEntityId());
-                    addEntityMotion.write(Types.LOW_PRECISION_VECTOR, knockback);
+                    addEntityMotion.write(Types.LOW_PRECISION_VECTOR, new Vector3d(knockbackX, knockbackY, knockbackZ));
                     addEntityMotion.send(Protocol26_3To26_4.class);
                 }
             }
