@@ -597,10 +597,9 @@ public class ItemRewriter<C extends ClientboundPacketType, S extends Serverbound
                 }
 
                 wrapper.passthrough(Types.BOOLEAN); // Send telemetry
+                wrapper.passthrough(Types.FLOAT); // X
+                wrapper.passthrough(Types.FLOAT); // Y
             }
-
-            wrapper.passthrough(Types.FLOAT); // X
-            wrapper.passthrough(Types.FLOAT); // Y
         });
     }
 
