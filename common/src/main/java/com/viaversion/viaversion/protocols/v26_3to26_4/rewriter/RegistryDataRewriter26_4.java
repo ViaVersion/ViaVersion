@@ -132,9 +132,18 @@ public final class RegistryDataRewriter26_4 extends RegistryDataRewriter {
 
     private static boolean isEmptySound(final Tag tag) {
         if (tag instanceof final StringTag stringTag) {
-            return Key.equals(stringTag.getValue(), EMPTY_SOUND);
+            return isEmptySoundId(stringTag.getValue());
         }
         // Direct sound events
-        return tag instanceof final CompoundTag compoundTag && compoundTag.getStringTag("sound_id") != null && Key.equals(compoundTag.getString("sound_id"), EMPTY_SOUND);
+        if (tag instanceof final CompoundTag compoundTag) {
+            final StringTag soundId = compoundTag.getStringTag("sound_id");
+            return soundId != null && isEmptySoundId(soundId.getValue());
+        }
+        return false;
+    }
+
+    private static boolean isEmptySoundId(final String id) {
+        // Compare as plain text, other strings in these entries (tag references, text) aren't valid identifiers
+        return Key.stripMinecraftNamespace(id).equals(EMPTY_SOUND);
     }
 }
