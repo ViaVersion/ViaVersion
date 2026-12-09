@@ -25,6 +25,7 @@ public class MovementTracker implements StorableObject {
     private long nextIdlePacket;
     private boolean ground;
     private boolean movementReceivedThisTick;
+    private boolean dead;
 
     public void markMovementReceived() {
         this.movementReceivedThisTick = true;
@@ -52,5 +53,17 @@ public class MovementTracker implements StorableObject {
 
     public void setGround(boolean ground) {
         this.ground = ground;
+    }
+
+    /**
+     * Whether the player is dead. 1.8 clients stop sending movement once dead, while 1.8 servers answer
+     * every movement of a dead player with a position correction, so movement is not forwarded meanwhile.
+     */
+    public boolean isDead() {
+        return dead;
+    }
+
+    public void setDead(boolean dead) {
+        this.dead = dead;
     }
 }

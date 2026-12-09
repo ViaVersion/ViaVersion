@@ -37,7 +37,7 @@ public final class IdlePacketTask implements Runnable {
             }
 
             final MovementTracker tracker = connection.get(MovementTracker.class);
-            if (tracker == null) {
+            if (tracker == null || tracker.isDead()) {
                 continue;
             }
 
