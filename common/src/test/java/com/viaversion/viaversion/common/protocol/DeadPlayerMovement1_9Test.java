@@ -41,18 +41,28 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * A dead player's movement must not reach a 1.8 server, which would answer each packet with a position correction.
+ * A dead player's movement must reach a 1.8 server during the death animation, like a 1.8 client sends it, and must stop
+ * afterwards, as the server would answer each further packet with a position correction.
  */
 class DeadPlayerMovement1_9Test extends PlatformTestBase {
 
+    private static final int DEATH_ANIMATION_TICKS = 20;
+
     @Test
-    void testMovementDroppedWhileDead() {
+    void testMovementStopsAfterDeathAnimation() {
         final UserConnectionImpl connection = connection();
         assertMovementPasses(connection, true);
 
         Assertions.assertTrue(passes(connection, Direction.CLIENTBOUND, ClientboundPackets1_8.SET_HEALTH, health(0)));
         Assertions.assertTrue(connection.get(MovementTracker.class).isDead());
+
+        // Movement during the death animation goes through (four packets per call), also after a repeated health update
+        for (int i = 0; i < DEATH_ANIMATION_TICKS / 4; i++) {
+            assertMovementPasses(connection, true);
+            passes(connection, Direction.CLIENTBOUND, ClientboundPackets1_8.SET_HEALTH, health(0));
+        }
         assertMovementPasses(connection, false);
+        Assertions.assertFalse(connection.get(MovementTracker.class).countMovement(), "idle packets stop too");
 
         // The respawn request still goes through
         Assertions.assertTrue(passes(connection, Direction.SERVERBOUND, ServerboundPackets1_9.CLIENT_COMMAND, buf -> Types.VAR_INT.writePrimitive(buf, 0)));
@@ -65,19 +75,69 @@ class DeadPlayerMovement1_9Test extends PlatformTestBase {
         }));
         Assertions.assertFalse(connection.get(MovementTracker.class).isDead());
         assertMovementPasses(connection, true);
+
+        // A second death gets the full death animation again
+        passes(connection, Direction.CLIENTBOUND, ClientboundPackets1_8.SET_HEALTH, health(0));
+        for (int i = 0; i < DEATH_ANIMATION_TICKS / 4; i++) {
+            assertMovementPasses(connection, true);
+        }
+        assertMovementPasses(connection, false);
+    }
+
+    @Test
+    void testIdlePacketsCountTowardsDeathAnimation() {
+        final UserConnectionImpl connection = connection();
+        final MovementTracker tracker = connection.get(MovementTracker.class);
+        passes(connection, Direction.CLIENTBOUND, ClientboundPackets1_8.SET_HEALTH, health(0));
+        for (int i = 0; i < DEATH_ANIMATION_TICKS - 4; i++) {
+            Assertions.assertTrue(tracker.countMovement());
+        }
+        assertMovementPasses(connection, true);
+        assertMovementPasses(connection, false);
     }
 
     @Test
     void testHealthAboveZeroClearsDead() {
         final UserConnectionImpl connection = connection();
         passes(connection, Direction.CLIENTBOUND, ClientboundPackets1_8.SET_HEALTH, health(-2));
+        exhaustDeathAnimation(connection);
         assertMovementPasses(connection, false);
         passes(connection, Direction.CLIENTBOUND, ClientboundPackets1_8.SET_HEALTH, health(20));
+        Assertions.assertFalse(connection.get(MovementTracker.class).isDead());
         assertMovementPasses(connection, true);
 
         // State is per connection
         passes(connection, Direction.CLIENTBOUND, ClientboundPackets1_8.SET_HEALTH, health(0));
-        assertMovementPasses(connection(), true);
+        exhaustDeathAnimation(connection);
+        final UserConnectionImpl other = connection();
+        assertMovementPasses(other, true);
+        Assertions.assertFalse(other.get(MovementTracker.class).isDead());
+    }
+
+    @Test
+    void testJoinGameClearsDead() {
+        final UserConnectionImpl connection = connection();
+        passes(connection, Direction.CLIENTBOUND, ClientboundPackets1_8.SET_HEALTH, health(0));
+        exhaustDeathAnimation(connection);
+        assertMovementPasses(connection, false);
+
+        Assertions.assertTrue(passes(connection, Direction.CLIENTBOUND, ClientboundPackets1_8.LOGIN, buf -> {
+            buf.writeInt(1); // Entity id
+            buf.writeByte(0); // Game mode
+            buf.writeByte(0); // Dimension
+            buf.writeByte(1); // Difficulty
+            buf.writeByte(20); // Max players
+            Types.STRING.write(buf, "default");
+            buf.writeBoolean(false); // Reduced debug info
+        }));
+        Assertions.assertFalse(connection.get(MovementTracker.class).isDead());
+        assertMovementPasses(connection, true);
+    }
+
+    private static void exhaustDeathAnimation(final UserConnectionImpl connection) {
+        for (int i = 0; i < DEATH_ANIMATION_TICKS; i++) {
+            connection.get(MovementTracker.class).countMovement();
+        }
     }
 
     private static void assertMovementPasses(final UserConnectionImpl connection, final boolean expected) {
