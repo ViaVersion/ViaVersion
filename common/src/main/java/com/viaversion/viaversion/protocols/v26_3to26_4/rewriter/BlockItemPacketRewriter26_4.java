@@ -18,10 +18,13 @@
 package com.viaversion.viaversion.protocols.v26_3to26_4.rewriter;
 
 import com.viaversion.nbt.tag.CompoundTag;
+import com.viaversion.nbt.tag.IntTag;
+import com.viaversion.nbt.tag.NumberTag;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
 import com.viaversion.viaversion.api.minecraft.Holder;
 import com.viaversion.viaversion.api.minecraft.SoundEvent;
+import com.viaversion.viaversion.api.minecraft.data.StructuredData;
 import com.viaversion.viaversion.api.minecraft.data.StructuredDataContainer;
 import com.viaversion.viaversion.api.minecraft.data.StructuredDataKey;
 import com.viaversion.viaversion.api.minecraft.item.HashedItem;
@@ -37,6 +40,7 @@ import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPacket2
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPackets26_3;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ServerboundPacket26_3;
 import com.viaversion.viaversion.protocols.v26_3to26_4.Protocol26_3To26_4;
+import com.viaversion.viaversion.protocols.v26_3to26_4.data.MaxDamage26_4;
 import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPackets26_4;
 import com.viaversion.viaversion.rewriter.StructuredItemRewriter;
 import com.viaversion.viaversion.util.Key;
@@ -125,7 +129,40 @@ public final class BlockItemPacketRewriter26_4 extends StructuredItemRewriter<Cl
             container.set(StructuredDataKey.TOOLTIP_DISPLAY26_4, new TooltipDisplay(false, tooltipDisplay.hideTooltip(), tooltipDisplay.hiddenComponents()));
         }
 
+        for (final StructuredData<?> data : container.data().values()) {
+            if (data.isEmpty()) {
+                continue;
+            }
+            if (data.value() instanceof final Item nestedItem) {
+                handleInvalidDamage(nestedItem);
+            } else if (data.value() instanceof final Item[] nestedItems) {
+                for (final Item nestedItem : nestedItems) {
+                    handleInvalidDamage(nestedItem);
+                }
+            }
+        }
+
         super.handleItemDataComponentsToClient(connection, item, container);
+    }
+
+    private void handleInvalidDamage(final Item item) {
+        if (Item.isEmpty(item)) {
+            return;
+        }
+
+        final StructuredDataContainer container = item.dataContainer();
+        final Integer damage = container.get(StructuredDataKey.DAMAGE);
+        if (damage == null || container.hasValue(StructuredDataKey.UNBREAKABLE1_21_5)) {
+            return;
+        }
+
+        final Integer customMaxDamage = container.get(StructuredDataKey.MAX_DAMAGE);
+        final int maxDamage = customMaxDamage != null ? customMaxDamage : MaxDamage26_4.maxDamage(item.identifier());
+        if (maxDamage > 0 && damage >= maxDamage) {
+            saveTag(createCustomTag(item), new IntTag(damage), "damage");
+            // 26.4 doesn't like item templates with 0 durability
+            container.set(StructuredDataKey.DAMAGE, maxDamage - 1);
+        }
     }
 
     @Override
@@ -204,6 +241,8 @@ public final class BlockItemPacketRewriter26_4 extends StructuredItemRewriter<Cl
     @Override
     protected void restoreBackupData(final Item item, final StructuredDataContainer container, final CompoundTag customData) {
         super.restoreBackupData(item, container, customData);
-        // restore any data if needed here
+        if (removeBackupTag(customData, "damage") instanceof final NumberTag damage) {
+            container.set(StructuredDataKey.DAMAGE, damage.asInt());
+        }
     }
 }

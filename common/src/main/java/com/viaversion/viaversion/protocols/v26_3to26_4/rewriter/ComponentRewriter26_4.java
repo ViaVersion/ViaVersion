@@ -18,10 +18,13 @@
 package com.viaversion.viaversion.protocols.v26_3to26_4.rewriter;
 
 import com.viaversion.nbt.tag.CompoundTag;
+import com.viaversion.nbt.tag.NumberTag;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPacket26_3;
 import com.viaversion.viaversion.protocols.v26_3to26_4.Protocol26_3To26_4;
+import com.viaversion.viaversion.protocols.v26_3to26_4.data.MaxDamage26_4;
 import com.viaversion.viaversion.rewriter.text.NBTComponentRewriter;
+import com.viaversion.viaversion.util.TagUtil;
 
 public final class ComponentRewriter26_4 extends NBTComponentRewriter<ClientboundPacket26_3> {
 
@@ -36,5 +39,17 @@ public final class ComponentRewriter26_4 extends NBTComponentRewriter<Clientboun
             return;
         }
 
+        final NumberTag damage = TagUtil.getNamespacedNumberTag(componentsTag, "damage");
+        if (damage == null || TagUtil.containsNamespaced(componentsTag, "unbreakable")) {
+            return;
+        }
+
+        final NumberTag customMaxDamage = TagUtil.getNamespacedNumberTag(componentsTag, "max_damage");
+        final int maxDamage = customMaxDamage != null
+            ? customMaxDamage.asInt()
+            : MaxDamage26_4.maxDamage(protocol.getMappingData().getFullItemMappings().mappedId(itemTag.getString("id")));
+        if (maxDamage > 0 && damage.asInt() >= maxDamage) {
+            componentsTag.putInt(TagUtil.getNamespacedTagKey(componentsTag, "damage"), maxDamage - 1);
+        }
     }
 }
