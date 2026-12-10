@@ -64,19 +64,14 @@ public class MovementTracker implements StorableObject {
         }
     }
 
-    /**
-     * Counts a movement packet about to be sent to the server.
-     *
-     * @return false once the death animation is over, after which 1.8 clients send no movement until respawning
-     */
     public boolean countMovement() {
-        if (deathMovementPackets == -1) {
+        if (this.deathMovementPackets == -1) {
             return true;
         }
-        if (deathMovementPackets >= DEATH_MOVEMENT_PACKETS) {
-            return false;
+        if (this.deathMovementPackets < DEATH_MOVEMENT_PACKETS) {
+            this.deathMovementPackets++;
+            return true;
         }
-        deathMovementPackets++;
-        return true;
+        return false;
     }
 }

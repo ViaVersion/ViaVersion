@@ -467,7 +467,7 @@ public class PlayerPacketRewriter1_9 {
         final PacketHandler onGroundHandler = wrapper -> {
             final MovementTracker tracker = wrapper.user().get(MovementTracker.class);
             if (!tracker.countMovement()) {
-                // 1.8 clients stop sending movement after the death animation, and the server would answer each packet with a position correction
+                // 1.8 clients remove their own player after the 20 tick death animation and stop sending movement until respawning
                 wrapper.cancel();
                 return;
             }
