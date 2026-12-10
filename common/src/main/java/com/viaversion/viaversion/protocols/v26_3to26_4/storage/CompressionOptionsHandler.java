@@ -80,16 +80,20 @@ public final class CompressionOptionsHandler extends ChannelDuplexHandler {
             return;
         }
 
-        final ByteBuf framed;
-        if (buf.readableBytes() < threshold) {
-            framed = ctx.alloc().buffer(buf.readableBytes() + 1);
-            framed.writeByte(0); // Data length, 0 for uncompressed
-            framed.writeBytes(buf);
-        } else {
-            framed = compress(ctx.alloc(), buf);
-        }
+        final ByteBuf framed = frame(ctx.alloc(), buf, threshold);
         buf.release();
         ctx.write(framed, promise);
+    }
+
+    public static ByteBuf frame(final ByteBufAllocator alloc, final ByteBuf buf, final int threshold) {
+        if (buf.readableBytes() >= threshold) {
+            return compress(alloc, buf);
+        }
+
+        final ByteBuf framed = alloc.buffer(buf.readableBytes() + 1);
+        framed.writeByte(0); // Data length, 0 for uncompressed
+        framed.writeBytes(buf);
+        return framed;
     }
 
     private static ByteBuf compress(final ByteBufAllocator alloc, final ByteBuf buf) {
