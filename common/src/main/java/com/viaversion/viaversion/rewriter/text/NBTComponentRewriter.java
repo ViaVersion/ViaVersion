@@ -17,6 +17,7 @@
  */
 package com.viaversion.viaversion.rewriter.text;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.viaversion.nbt.tag.CompoundTag;
 import com.viaversion.nbt.tag.StringTag;
@@ -31,7 +32,7 @@ import com.viaversion.viaversion.api.type.Types;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
- * Rewrites nbt serialized components from 1.21.5 upwards. Can also handle json components outside of hover events.
+ * Rewrites nbt serialized components from 1.21.5 upwards, with basic handling for json components.
  *
  * @param <C> clientbound packet type
  */
@@ -53,7 +54,33 @@ public class NBTComponentRewriter<C extends ClientboundPacketType> extends Compo
 
     @Override
     protected void handleHoverEvent(final UserConnection connection, final JsonObject hoverEvent) {
-        throw new UnsupportedOperationException("Not implemented");
+        // To override if needed (don't forget to call super)
+        final JsonElement actionElement = hoverEvent.get("action");
+        if (actionElement == null || !actionElement.isJsonPrimitive()) {
+            return;
+        }
+
+        final String action = actionElement.getAsString();
+        if (action.equals("show_text")) {
+            processText(connection, hoverEvent.get("value"));
+        } else if (action.equals("show_entity")) {
+            processText(connection, hoverEvent.get("name"));
+
+            final JsonElement idElement = hoverEvent.get("id");
+            if (idElement != null && idElement.isJsonPrimitive() && protocol.getEntityRewriter() != null) {
+                hoverEvent.addProperty("id", protocol.getEntityRewriter().mappedEntityIdentifier(idElement.getAsString()));
+            }
+        } else if (action.equals("show_item")) {
+            // Ideally handled via handleShowItem, but that requires NBT, so only the id is mapped and components are dropped
+            final JsonElement idElement = hoverEvent.get("id");
+            if (idElement != null && idElement.isJsonPrimitive()) {
+                final String mappedId = protocol.getMappingData().getFullItemMappings().mappedIdentifier(idElement.getAsString());
+                if (mappedId != null) {
+                    hoverEvent.addProperty("id", mappedId);
+                }
+            }
+            hoverEvent.remove("components");
+        }
     }
 
     @Override
