@@ -84,11 +84,11 @@ public final class BlockPacketRewriter26_4 extends BlockRewriter1_21_5<Clientbou
     }
 
     private void upgradeBiomes(final UserConnection connection, final DataPalette[] biomes, final int chunkX, final int chunkZ) {
+        if (connection.getProtocolInfo().serverProtocolVersion().olderThan(ProtocolVersion.v1_15)) {
+            expandBiomes1_15(biomes);
+            return;
+        }
         if (!Via.getConfig().emulate26_3BiomeZoom()) {
-            if (connection.getProtocolInfo().serverProtocolVersion().olderThan(ProtocolVersion.v1_15)) {
-                expandBiomes1_15(biomes);
-                return;
-            }
             for (int i = 0; i < biomes.length; i++) {
                 biomes[i] = expandBiomes(biomes[i]);
             }
