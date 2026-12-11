@@ -71,7 +71,7 @@ public class NBTComponentRewriter<C extends ClientboundPacketType> extends Compo
                 hoverEvent.addProperty("id", protocol.getEntityRewriter().mappedEntityIdentifier(idElement.getAsString()));
             }
         } else if (action.equals("show_item")) {
-            // Ideally handled via handleShowItem, but that requires NBT, so only the id is mapped here
+            // Ideally handled via handleShowItem, but that requires NBT, so only the id is mapped and components are dropped
             final JsonElement idElement = hoverEvent.get("id");
             if (idElement != null && idElement.isJsonPrimitive()) {
                 final String mappedId = protocol.getMappingData().getFullItemMappings().mappedIdentifier(idElement.getAsString());
@@ -79,6 +79,7 @@ public class NBTComponentRewriter<C extends ClientboundPacketType> extends Compo
                     hoverEvent.addProperty("id", mappedId);
                 }
             }
+            hoverEvent.remove("components");
         }
     }
 
