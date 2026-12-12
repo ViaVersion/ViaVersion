@@ -24,6 +24,8 @@ import com.viaversion.viaversion.protocols.v1_8to1_9.provider.MovementTransmitte
 import com.viaversion.viaversion.protocols.v1_8to1_9.storage.MovementTracker;
 import com.viaversion.viaversion.util.PipelineUtil;
 import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelInboundHandler;
+import io.netty.channel.ChannelPipeline;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -131,6 +133,36 @@ public class BukkitViaMovementTransmitter extends MovementTransmitterProvider {
                 }
                 movementTracker.incrementIdlePacket();
             });
+        }
+    }
+
+    @Override
+    public void sendIdlePacket(final UserConnection connection, final boolean ground) {
+        if (idlePacket == null) {
+            super.sendIdlePacket(connection, ground);
+            return;
+        }
+
+        final ChannelPipeline pipeline = connection.getChannel().pipeline();
+        final Object packet = ground ? getGroundPacket() : getFlyingPacket();
+        if (USE_NMS) {
+            // Let NetworkManager enqueue the movement just like the adjacent client packets.
+            // Scheduling a separate Bukkit task here would lose that ordering.
+            final ChannelHandlerContext context = pipeline.context("packet_handler");
+            if (context != null && context.handler() instanceof final ChannelInboundHandler handler) {
+                try {
+                    handler.channelRead(context, packet);
+                } catch (final Exception e) {
+                    Via.getPlatform().getLogger().log(Level.WARNING, "Failed to handle idle packet", e);
+                }
+                return;
+            }
+        }
+
+        // Use the same injection point as the timer, also on forks without packet_handler.
+        final ChannelHandlerContext context = PipelineUtil.getContextBefore("decoder", pipeline);
+        if (context != null) {
+            context.fireChannelRead(packet);
         }
     }
 }

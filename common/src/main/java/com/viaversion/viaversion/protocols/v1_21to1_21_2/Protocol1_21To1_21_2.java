@@ -18,6 +18,7 @@
 package com.viaversion.viaversion.protocols.v1_21to1_21_2;
 
 import com.viaversion.nbt.tag.CompoundTag;
+import com.viaversion.viaversion.api.Via;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.data.MappingData;
 import com.viaversion.viaversion.api.data.MappingDataBase;
@@ -36,8 +37,7 @@ import com.viaversion.viaversion.api.type.types.misc.ParticleType;
 import com.viaversion.viaversion.api.type.types.version.VersionedTypes;
 import com.viaversion.viaversion.api.type.types.version.VersionedTypesHolder;
 import com.viaversion.viaversion.protocols.base.ClientboundLoginPackets;
-import com.viaversion.viaversion.protocols.v1_8to1_9.Protocol1_8To1_9;
-import com.viaversion.viaversion.protocols.v1_8to1_9.packet.ServerboundPackets1_8;
+import com.viaversion.viaversion.protocols.v1_8to1_9.provider.MovementTransmitterProvider;
 import com.viaversion.viaversion.protocols.v1_8to1_9.storage.MovementTracker;
 import com.viaversion.viaversion.protocols.v1_20_3to1_20_5.packet.ServerboundConfigurationPackets1_20_5;
 import com.viaversion.viaversion.protocols.v1_20_3to1_20_5.packet.ServerboundPacket1_20_5;
@@ -101,13 +101,13 @@ public final class Protocol1_21To1_21_2 extends AbstractProtocol<ClientboundPack
             // Use this to send required player move statuses on 1.8 servers
             if (wrapper.user().getProtocolInfo().serverProtocolVersion().olderThanOrEqualTo(ProtocolVersion.v1_8)) {
                 final MovementTracker tracker = wrapper.user().get(MovementTracker.class);
-                if (tracker == null || tracker.endClientTick() || !entityRewriter.tracker(wrapper.user()).hasClientEntityId() || !tracker.countMovement()) {
+                if (tracker == null || tracker.endClientTick() || !Via.getConfig().isSimulatePlayerTick()
+                        || !entityRewriter.tracker(wrapper.user()).hasClientEntityId() || !tracker.countMovement()) {
                     return;
                 }
 
-                final PacketWrapper movement = wrapper.create(ServerboundPackets1_8.MOVE_PLAYER_STATUS_ONLY);
-                movement.write(Types.BOOLEAN, tracker.isGround());
-                movement.sendToServer(Protocol1_8To1_9.class);
+                Via.getManager().getProviders().get(MovementTransmitterProvider.class)
+                    .sendIdlePacket(wrapper.user(), tracker.isGround());
             }
         });
 
