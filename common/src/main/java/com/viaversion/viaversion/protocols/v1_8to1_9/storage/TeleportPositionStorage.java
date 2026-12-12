@@ -19,33 +19,40 @@ package com.viaversion.viaversion.protocols.v1_8to1_9.storage;
 
 import com.viaversion.viaversion.api.connection.StorableObject;
 import com.viaversion.viaversion.api.minecraft.Vector3d;
-import java.util.ArrayDeque;
-import java.util.Deque;
+import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
-/**
- * Positions of the teleports most recently sent to the client.
- * Since 1.21.2, clients keep their own position when receiving a teleport while riding and reply
- * with that instead of the teleport position. A 1.8 server expects the reply at the teleport
- * position, treats anything else as an illegal move, and endlessly corrects the player.
- * See https://github.com/ViaVersion/ViaVersion/issues/4748
- */
-public class TeleportPositionStorage implements StorableObject {
+/** Teleport positions awaiting acknowledgement, keyed by teleport ID. */
+public final class TeleportPositionStorage implements StorableObject {
     private static final int MAX_PENDING_POSITIONS = 64;
+    private static final long CANCEL_NEXT_POSITION_TIMEOUT = 250L;
 
-    private final Deque<Vector3d> pendingPositions = new ArrayDeque<>();
+    private final Int2ObjectLinkedOpenHashMap<Vector3d> pendingPositions = new Int2ObjectLinkedOpenHashMap<>();
+    private int nextTeleportId = 1;
+    private long cancelNextPositionUntil;
 
-    public void addPendingPosition(Vector3d position) {
-        if (this.pendingPositions.size() >= MAX_PENDING_POSITIONS) {
-            this.pendingPositions.poll();
+    public int addPendingPosition(final Vector3d position) {
+        final int id = this.nextTeleportId++;
+        this.pendingPositions.put(id, position);
+        // Bound the map in case acknowledgements stop arriving.
+        if (this.pendingPositions.size() > MAX_PENDING_POSITIONS) {
+            this.pendingPositions.removeFirst();
         }
-        this.pendingPositions.add(position);
+        return id;
     }
 
-    /**
-     * Returns and removes the oldest pending teleport position, or null if none is pending.
-     */
-    public @Nullable Vector3d pollPendingPosition() {
-        return this.pendingPositions.poll();
+    public @Nullable Vector3d removePendingPosition(final int id) {
+        return this.pendingPositions.remove(id);
+    }
+
+    public void setCancelNextPosition() {
+        this.cancelNextPositionUntil = System.currentTimeMillis() + CANCEL_NEXT_POSITION_TIMEOUT;
+    }
+
+    // Only cancel a position packet that follows the acknowledgement closely.
+    public boolean takeCancelNextPosition() {
+        final boolean cancel = System.currentTimeMillis() < this.cancelNextPositionUntil;
+        this.cancelNextPositionUntil = 0;
+        return cancel;
     }
 }
