@@ -103,11 +103,12 @@ public class EntityTracker1_14 extends EntityTrackerBase {
         return dyingEntities.contains(id);
     }
 
-    public void setDying(int id, boolean dying) {
+    public void addDying(int id) {
+        dyingEntities.add(id);
+    }
+
+    public void removeDying(int id) {
         dyingEntities.remove(id);
-        if (dying) {
-            dyingEntities.add(id);
-        }
     }
 
     public int getLatestTradeWindowId() {
