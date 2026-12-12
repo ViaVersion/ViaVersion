@@ -77,11 +77,7 @@ public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPa
 
         protocol.registerServerbound(ServerboundPackets26_3.PLAYER_ACTION, wrapper -> {
             final int action = wrapper.read(Types.VAR_INT);
-            if (action == CANCEL_USE_ITEM_ACTION) {
-                wrapper.cancel();
-                return;
-            }
-            wrapper.write(Types.VAR_INT, action > CANCEL_USE_ITEM_ACTION ? action - 1 : action);
+            wrapper.write(Types.VAR_INT, action >= CANCEL_USE_ITEM_ACTION ? action - 1 : action); // Cancel use item to release use item
         });
 
         protocol.registerClientbound(ClientboundPackets26_3.MOVE_ENTITY_POS, this::handleVecDelta);
