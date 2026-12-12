@@ -38,17 +38,25 @@ import com.viaversion.viaversion.util.PipelineUtil;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelFuture;
 import java.io.IOException;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Deque;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 public class PacketWrapperImpl implements PacketWrapper {
-    private final Deque<PacketValue<?>> readableObjects = new ArrayDeque<>();
-    private final List<PacketValue<?>> packetValues = new ArrayList<>();
+    private static final Object[] EMPTY_VALUES = new Object[0];
+    private static final int INITIAL_CAPACITY = 16; // 8 values
+
+    /**
+     * Types and their values with alternating placement.
+     * <p>
+     * [0, writeIndex) is what's already written, [readIndex, end) what's left to be read (from a previous passthrough)
+     */
+    private Object[] typedValues = EMPTY_VALUES;
+    private int writeIndex;
+    private int readIndex;
+    private int end;
+
     private final ByteBuf inputBuffer;
     private final UserConnection userConnection;
     private boolean send = true;
@@ -77,40 +85,24 @@ public class PacketWrapperImpl implements PacketWrapper {
 
     @Override
     public <T> T get(Type<T> type, int index) throws InformativeException {
-        int currentIndex = 0;
-        for (PacketValue<?> packetValue : packetValues) {
-            if (packetValue.type() != type) {
-                continue;
-            }
-            if (currentIndex == index) {
-                //noinspection unchecked
-                return (T) packetValue.value();
-            }
-            currentIndex++;
+        final int typeIndex = writtenIndex(type, index);
+        if (typeIndex == -1) {
+            throw createInformativeException(new ArrayIndexOutOfBoundsException("Could not find type " + type.getTypeName() + " at " + index), type, index);
         }
-        throw createInformativeException(new ArrayIndexOutOfBoundsException("Could not find type " + type.getTypeName() + " at " + index), type, index);
+        //noinspection unchecked
+        return (T) typedValues[typeIndex + 1];
     }
 
     @Override
     public boolean is(Type type, int index) {
-        int currentIndex = 0;
-        for (PacketValue<?> packetValue : packetValues) {
-            if (packetValue.type() != type) {
-                continue;
-            }
-            if (currentIndex == index) {
-                return true;
-            }
-            currentIndex++;
-        }
-        return false;
+        return writtenIndex(type, index) != -1;
     }
 
     @Override
     public boolean isReadable(Type type, int index) {
         int currentIndex = 0;
-        for (PacketValue<?> packetValue : readableObjects) {
-            if (packetValue.type().getBaseClass() != type.getBaseClass()) {
+        for (int i = readIndex; i < end; i += 2) {
+            if (((Type<?>) typedValues[i]).getBaseClass() != type.getBaseClass()) {
                 continue;
             }
             if (currentIndex == index) {
@@ -121,26 +113,40 @@ public class PacketWrapperImpl implements PacketWrapper {
         return false;
     }
 
-
     @Override
     public <T> void set(Type<T> type, int index, @Nullable T value) throws InformativeException {
+        final int typeIndex = writtenIndex(type, index);
+        if (typeIndex == -1) {
+            throw createInformativeException(new ArrayIndexOutOfBoundsException("Could not find type " + type.getTypeName() + " at " + index), type, index);
+        }
+        typedValues[typeIndex + 1] = value;
+    }
+
+    private int writtenIndex(final Type<?> type, final int index) {
         int currentIndex = 0;
-        for (PacketValue packetValue : packetValues) {
-            if (packetValue.type() != type) {
+        for (int i = 0; i < writeIndex; i += 2) {
+            if (typedValues[i] != type) {
                 continue;
             }
             if (currentIndex == index) {
-                packetValue.setValue(value);
-                return;
+                return i;
             }
             currentIndex++;
         }
-        throw createInformativeException(new ArrayIndexOutOfBoundsException("Could not find type " + type.getTypeName() + " at " + index), type, index);
+        return -1;
     }
 
     @Override
     public <T> T read(Type<T> type) {
-        return readableObjects.isEmpty() ? readFromBuffer(type) : pollReadableObject(type).value;
+        if (readIndex == end) {
+            return readFromBuffer(type);
+        }
+
+        final int index = readIndex;
+        readIndex += 2;
+        checkReadType(type, typedValues[index]);
+        //noinspection unchecked
+        return (T) typedValues[index + 1];
     }
 
     private <T> T readFromBuffer(Type<T> type) {
@@ -148,26 +154,24 @@ public class PacketWrapperImpl implements PacketWrapper {
         try {
             return type.read(inputBuffer);
         } catch (Exception e) {
-            throw createInformativeException(e, type, packetValues.size() + 1);
+            throw createInformativeException(e, type, (writeIndex >> 1) + 1);
         }
     }
 
-    private <T> PacketValue<T> pollReadableObject(Type<T> type) {
-        PacketValue<?> readValue = readableObjects.poll();
-        Type<?> readType = readValue.type();
-        if (readType == type
-            || (type.getBaseClass() == readType.getBaseClass()
-            && type.getOutputClass() == readType.getOutputClass())) {
-            //noinspection unchecked
-            return (PacketValue<T>) readValue;
-        } else {
-            throw createInformativeException(new IOException("Unable to read type " + type.getTypeName() + ", found " + readValue.type().getTypeName()), type, readableObjects.size());
+    private void checkReadType(final Type<?> type, final Object storedType) {
+        if (storedType == type) {
+            return;
+        }
+
+        final Type<?> readType = (Type<?>) storedType;
+        if (type.getBaseClass() != readType.getBaseClass() || type.getOutputClass() != readType.getOutputClass()) {
+            throw createInformativeException(new IOException("Unable to read type " + type.getTypeName() + ", found " + readType.getTypeName()), type, (end - readIndex) >> 1);
         }
     }
 
     @Override
     public <T> void write(Type<T> type, T value) {
-        addPacketValue(new PacketValue<>(type, value));
+        addValue(type, value);
     }
 
     /**
@@ -193,21 +197,58 @@ public class PacketWrapperImpl implements PacketWrapper {
 
     @Override
     public <T> T passthrough(Type<T> type) throws InformativeException {
-        if (readableObjects.isEmpty()) {
+        if (readIndex == end) {
             T value = readFromBuffer(type);
-            addPacketValue(new PacketValue<>(type, value));
+            addValue(type, value);
             return value;
-        } else {
-            PacketValue<T> value = pollReadableObject(type);
-            addPacketValue(value);
-            return value.value;
         }
+
+        final int index = readIndex;
+        readIndex += 2;
+        final Object readType = typedValues[index];
+        checkReadType(type, readType);
+        //noinspection unchecked
+        final T value = (T) typedValues[index + 1];
+        if (!allActionsRead) {
+            // Usually already in the right place
+            if (writeIndex != index) {
+                typedValues[writeIndex] = readType;
+                typedValues[writeIndex + 1] = value;
+            }
+            writeIndex += 2;
+        }
+        return value;
     }
 
-    private void addPacketValue(final PacketValue<?> packetValue) {
-        if (!allActionsRead) {
-            packetValues.add(packetValue);
+    private void addValue(final Type<?> type, @Nullable final Object value) {
+        if (allActionsRead) {
+            return;
         }
+
+        if (writeIndex == readIndex) {
+            // Move the unread values to the end to make room for this and further writes
+            if (end == typedValues.length) {
+                typedValues = Arrays.copyOf(typedValues, Math.max(INITIAL_CAPACITY, end << 1));
+            }
+            moveUnread(typedValues.length - (end - readIndex));
+        }
+        typedValues[writeIndex] = type;
+        typedValues[writeIndex + 1] = value;
+        writeIndex += 2;
+    }
+
+    private void moveUnread(final int newReadIndex) {
+        final int length = end - readIndex;
+        if (length != 0 && newReadIndex != readIndex) {
+            System.arraycopy(typedValues, readIndex, typedValues, newReadIndex, length);
+        }
+        readIndex = newReadIndex;
+        end = newReadIndex + length;
+    }
+
+    private void moveUnreadToWritten() {
+        moveUnread(writeIndex);
+        writeIndex = readIndex = end;
     }
 
     @Override
@@ -225,8 +266,7 @@ public class PacketWrapperImpl implements PacketWrapper {
     @Override
     public void passthroughAll() throws InformativeException {
         // Copy previous objects
-        packetValues.addAll(readableObjects);
-        readableObjects.clear();
+        moveUnreadToWritten();
         // If the buffer has readable bytes, copy them.
         if (inputBuffer != null && inputBuffer.isReadable()) {
             passthrough(Types.REMAINING_BYTES);
@@ -243,24 +283,22 @@ public class PacketWrapperImpl implements PacketWrapper {
 
     public boolean areStoredPacketValuesEmpty() {
         // Check for read/added packet values, not the input buffer
-        return packetValues.isEmpty() && readableObjects.isEmpty();
+        return writeIndex == 0 && readIndex == end;
     }
 
     public void writeProcessedValues(ByteBuf buffer) throws InformativeException {
         if (id != -1) {
             Types.VAR_INT.writePrimitive(buffer, id);
         }
-        if (!readableObjects.isEmpty()) {
-            packetValues.addAll(readableObjects);
-            readableObjects.clear();
-        }
+        moveUnreadToWritten();
 
-        for (int i = 0; i < packetValues.size(); i++) {
-            PacketValue<?> packetValue = packetValues.get(i);
+        for (int i = 0; i < writeIndex; i += 2) {
+            //noinspection unchecked
+            final Type<Object> type = (Type<Object>) typedValues[i];
             try {
-                packetValue.write(buffer);
+                type.write(buffer, typedValues[i + 1]);
             } catch (final Exception e) {
-                throw createInformativeException(e, packetValue.type(), i);
+                throw createInformativeException(e, type, i >> 1);
             }
         }
     }
@@ -273,7 +311,7 @@ public class PacketWrapperImpl implements PacketWrapper {
             .set("Server Protocol", protocolInfo.serverProtocolVersion().getName())
             .set("Index", index)
             .set("Type", type.getTypeName())
-            .set("Data", new PacketValuesSummary(this.packetValues))
+            .set("Data", new PacketValuesSummary(typedValues, writeIndex))
             .set("Packet ID", this.id);
     }
 
@@ -282,13 +320,13 @@ public class PacketWrapperImpl implements PacketWrapper {
         if (inputBuffer != null) {
             inputBuffer.clear();
         }
-        readableObjects.clear(); // :(
+        end = readIndex; // :(
     }
 
     @Override
     public void clearPacket() {
         clearInputBuffer();
-        packetValues.clear();
+        writeIndex = readIndex = end = 0;
     }
 
     @Override
@@ -476,11 +514,13 @@ public class PacketWrapperImpl implements PacketWrapper {
 
     @Override
     public void resetReader() {
-        // Move all packet values to the readable for next Protocol
-        for (int i = packetValues.size() - 1; i >= 0; i--) {
-            this.readableObjects.addFirst(this.packetValues.get(i));
+        if (writeIndex == 0) {
+            return;
         }
-        this.packetValues.clear();
+
+        // Everything written becomes readable for the next protocol, followed by what has not been read
+        moveUnread(writeIndex);
+        writeIndex = readIndex = 0;
     }
 
     @Override
@@ -489,11 +529,15 @@ public class PacketWrapperImpl implements PacketWrapper {
             return;
         }
 
-        final int size = packetValues.size();
-        Preconditions.checkArgument(values <= size, "Tried resetting more values than there are readable values");
-        for (int i = size - 1; i >= size - values; i--) {
-            this.readableObjects.addFirst(this.packetValues.remove(i));
+        Preconditions.checkArgument(values <= writeIndex >> 1, "Tried resetting more values than there are readable values");
+        if (values <= 0) {
+            return;
         }
+
+        // The last written values become the first unread ones
+        moveUnread(writeIndex);
+        writeIndex -= values << 1;
+        readIndex = writeIndex;
     }
 
     @Override
@@ -618,23 +662,36 @@ public class PacketWrapperImpl implements PacketWrapper {
         return "PacketWrapper{" +
             "type=" + packetType +
             ", id=" + id +
-            ", values=" + packetValues +
-            ", readable=" + readableObjects +
+            ", values=" + toString(typedValues, 0, writeIndex) +
+            ", readable=" + toString(typedValues, readIndex, end) +
             '}';
     }
 
+    private static String toString(final Object[] typedValues, final int from, final int to) {
+        final StringBuilder builder = new StringBuilder("[");
+        for (int i = from; i < to; i += 2) {
+            if (i != from) {
+                builder.append(", ");
+            }
+            builder.append('{').append(typedValues[i]).append(": ").append(ArrayUtil.toString(typedValues[i + 1])).append('}');
+        }
+        return builder.append(']').toString();
+    }
+
     private static final class PacketValuesSummary {
-        private final List<PacketValue<?>> values;
+        private final Object[] typedValues;
+        private final int length;
         private String s;
 
-        private PacketValuesSummary(final List<PacketValue<?>> values) {
-            this.values = values;
+        private PacketValuesSummary(final Object[] typedValues, final int length) {
+            this.typedValues = typedValues;
+            this.length = length;
         }
 
         @Override
         public String toString() {
             if (this.s == null) {
-                this.s = Via.getManager().isDebug() ? this.values.toString() : summarize();
+                this.s = Via.getManager().isDebug() ? PacketWrapperImpl.toString(this.typedValues, 0, this.length) : summarize();
             }
             return this.s;
         }
@@ -642,11 +699,11 @@ public class PacketWrapperImpl implements PacketWrapper {
         private String summarize() {
             final int maxLength = Math.max(0, Via.getConfig().maxErrorLength());
             final StringBuilder builder = new StringBuilder("[");
-            for (final PacketValue<?> packetValue : this.values) {
+            for (int i = 0; i < this.length; i += 2) {
                 if (builder.length() > 1) {
                     builder.append(", ");
                 }
-                builder.append('{').append(packetValue.type()).append(": ").append(stringToLog(packetValue.value())).append('}');
+                builder.append('{').append(this.typedValues[i]).append(": ").append(stringToLog(this.typedValues[i + 1])).append('}');
                 if (builder.length() >= maxLength) {
                     builder.setLength(maxLength);
                     return builder.append("...").toString();
@@ -663,53 +720,6 @@ public class PacketWrapperImpl implements PacketWrapper {
                 return "Item{id=" + item.identifier() + ", amount=" + item.amount() + "}";
             }
             return "<" + value.getClass().getSimpleName() + ">";
-        }
-    }
-
-    public static final class PacketValue<T> {
-        private final Type<T> type;
-        private T value;
-
-        private PacketValue(final Type<T> type, @Nullable final T value) {
-            this.type = type;
-            this.value = value;
-        }
-
-        public Type<T> type() {
-            return type;
-        }
-
-        public @Nullable Object value() {
-            return value;
-        }
-
-        public void write(final ByteBuf buffer) throws Exception {
-            type.write(buffer, value);
-        }
-
-        public void setValue(@Nullable final T value) {
-            this.value = value;
-        }
-
-        @Override
-        public boolean equals(final Object o) {
-            if (this == o) return true;
-            if (o == null || getClass() != o.getClass()) return false;
-            final PacketValue<?> that = (PacketValue<?>) o;
-            if (!type.equals(that.type)) return false;
-            return Objects.equals(value, that.value);
-        }
-
-        @Override
-        public int hashCode() {
-            int result = type.hashCode();
-            result = 31 * result + (value != null ? value.hashCode() : 0);
-            return result;
-        }
-
-        @Override
-        public String toString() {
-            return "{" + type + ": " + ArrayUtil.toString(value) + "}";
         }
     }
 }
