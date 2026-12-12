@@ -45,12 +45,14 @@ public class ViaCodecHandler extends MessageToMessageCodec<ByteBuf, ByteBuf> imp
         if (!this.connection.checkOutgoingPacket()) {
             throw CancelEncoderException.generate(null);
         }
+        if (!this.connection.shouldTransformPacket()) {
+            out.add(in.retain());
+            return;
+        }
 
         final ByteBuf transformedBuf = ByteBufUtil.copy(ctx.alloc(), in);
         try {
-            if (this.connection.shouldTransformPacket()) {
-                this.connection.transformOutgoing(transformedBuf, CancelEncoderException::generate);
-            }
+            this.connection.transformOutgoing(transformedBuf, CancelEncoderException::generate);
             out.add(transformedBuf.retain());
         } finally {
             transformedBuf.release();
@@ -62,12 +64,14 @@ public class ViaCodecHandler extends MessageToMessageCodec<ByteBuf, ByteBuf> imp
         if (!this.connection.checkIncomingPacket(in.readableBytes())) {
             throw CancelDecoderException.generate(null);
         }
+        if (!this.connection.shouldTransformPacket()) {
+            out.add(in.retain());
+            return;
+        }
 
         final ByteBuf transformedBuf = ByteBufUtil.copy(ctx.alloc(), in);
         try {
-            if (this.connection.shouldTransformPacket()) {
-                this.connection.transformIncoming(transformedBuf, CancelDecoderException::generate);
-            }
+            this.connection.transformIncoming(transformedBuf, CancelDecoderException::generate);
             out.add(transformedBuf.retain());
         } finally {
             transformedBuf.release();
