@@ -48,6 +48,11 @@ public final class TestPlatform extends UserConnectionViaVersionPlatform {
             @Override
             public void reload() {
             }
+
+            @Override
+            public boolean isSimulatePlayerTick() {
+                return getBoolean("simulate-pt", super.isSimulatePlayerTick());
+            }
         };
     }
 }
