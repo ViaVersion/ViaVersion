@@ -23,10 +23,10 @@ import com.viaversion.viaversion.protocols.v26_3to26_4.provider.SessionAuthentic
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Proxy;
 import java.lang.reflect.RecordComponent;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -90,14 +90,14 @@ public final class BukkitSessionAuthenticationProvider implements SessionAuthent
 
     private Object wrapRecord(final Object services) throws ReflectiveOperationException {
         final Class<?> sessionServiceClass = sessionServiceComponent(services.getClass());
-        final RecordComponent[] components = services.getClass().getRecordComponents();
-        final Class<?>[] types = new Class<?>[components.length];
-        final Object[] values = new Object[components.length];
-        for (int i = 0; i < components.length; i++) {
-            final Method accessor = components[i].getAccessor();
-            accessor.setAccessible(true);
-            types[i] = components[i].getType();
-            values[i] = types[i] == sessionServiceClass ? wrap(sessionServiceClass, accessor.invoke(services)) : accessor.invoke(services);
+        // Read the fields directly, record component accessors are null on Spigot-mapped servers
+        final Field[] fields = Arrays.stream(services.getClass().getDeclaredFields()).filter(field -> !Modifier.isStatic(field.getModifiers())).toArray(Field[]::new);
+        final Class<?>[] types = new Class<?>[fields.length];
+        final Object[] values = new Object[fields.length];
+        for (int i = 0; i < fields.length; i++) {
+            fields[i].setAccessible(true);
+            types[i] = fields[i].getType();
+            values[i] = types[i] == sessionServiceClass ? wrap(sessionServiceClass, fields[i].get(services)) : fields[i].get(services);
         }
 
         final Constructor<?> constructor = services.getClass().getDeclaredConstructor(types);
