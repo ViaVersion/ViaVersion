@@ -18,8 +18,11 @@
 package com.viaversion.viaversion.protocols.v26_3to26_4.data;
 
 import com.viaversion.nbt.tag.CompoundTag;
+import com.viaversion.viaversion.api.data.BiMappings;
+import com.viaversion.viaversion.api.data.IntArrayMappings;
 import com.viaversion.viaversion.api.data.MappingDataBase;
 import com.viaversion.viaversion.api.data.MappingDataLoader;
+import java.util.stream.IntStream;
 
 public final class MappingData26_4 extends MappingDataBase {
 
@@ -32,8 +35,16 @@ public final class MappingData26_4 extends MappingDataBase {
 
     @Override
     protected void loadExtras(final CompoundTag data) {
+        // Existing ids are unchanged, but the new freezing effect and potions have to be removed from serverbound items
+        mobEffectMappings = unchangedMappings(40, 41);
+        potionMappings = unchangedMappings(46, 48);
+
         blockSoundSetRegistry = MappingDataLoader.INSTANCE.loadNBTFromFile("block-sound-set-registry-26.4.nbt");
         dispenseBehaviorRegistry = MappingDataLoader.INSTANCE.loadNBTFromFile("dispense-behavior-registry-26.4.nbt");
+    }
+
+    private static BiMappings unchangedMappings(final int size, final int mappedSize) {
+        return BiMappings.of(IntArrayMappings.of(IntStream.range(0, size).toArray(), mappedSize));
     }
 
     public CompoundTag blockSoundSetRegistry() {

@@ -90,11 +90,13 @@ public interface Rewritable {
     }
 
     static @Nullable Mappings mobEffectMappings(final Protocol<?, ?, ?, ?> protocol, final boolean clientbound) {
-        return clientbound ? protocol.getMappingData().getMobEffectMappings() : null; // Only clientbound
+        final Mappings mappings = protocol.getMappingData().getMobEffectMappings();
+        return mappings == null || clientbound ? mappings : mappings.inverse();
     }
 
     static @Nullable Mappings potionMappings(final Protocol<?, ?, ?, ?> protocol, final boolean clientbound) {
-        return clientbound ? protocol.getMappingData().getPotionMappings() : null; // Only clientbound
+        final Mappings mappings = protocol.getMappingData().getPotionMappings();
+        return mappings == null || clientbound ? mappings : mappings.inverse();
     }
 
     static @Nullable String mappedIdentifier(final FullMappings mappings, final String identifier) {
