@@ -159,8 +159,8 @@ public class RecipeDisplayRewriter<C extends ClientboundPacketType> {
     }
 
     private void runSlotDisplayHandler(final PacketWrapper wrapper, final FullMappings mappings, final int type) {
-        final String identifier = mappings.identifier(type); // use the original type
-        final SlotDisplayConsumer handler = slotDisplayHandlers.get(Key.stripMinecraftNamespace(identifier));
+        final Key key = mappings.keyFromId(type); // use the original type
+        final SlotDisplayConsumer handler = slotDisplayHandlers.get(key.minimized());
         if (handler != null) {
             handler.accept(wrapper);
         }

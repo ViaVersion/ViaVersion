@@ -206,8 +206,8 @@ public class StructuredItemRewriter<C extends ClientboundPacketType, S extends S
         final CompoundTag customData = item.dataContainer().get(StructuredDataKey.CUSTOM_DATA);
         if (customData != null) {
             // Backups of this protocol are removed before reaching the server, so the server should not send any
-            final String backupPrefix = nbtTagName() + "|";
-            customData.keySet().removeIf(key -> key.startsWith(backupPrefix));
+            final String tagName = nbtTagName();
+            customData.keySet().removeIf(key -> key.startsWith(tagName) && key.startsWith("|", tagName.length()));
         }
     }
 

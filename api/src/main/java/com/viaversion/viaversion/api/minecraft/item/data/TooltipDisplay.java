@@ -92,8 +92,8 @@ public record TooltipDisplay(boolean splitLines, boolean hideTooltip,
     };
 
     private static IntSortedSet readHiddenComponents(final ByteBuf buffer) {
-        final IntSortedSet hiddenComponents = new IntLinkedOpenHashSet();
         final int size = Limit.max(Types.VAR_INT.readPrimitive(buffer), 256);
+        final IntSortedSet hiddenComponents = new IntLinkedOpenHashSet(size);
         for (int i = 0; i < size; i++) {
             hiddenComponents.add(Types.VAR_INT.readPrimitive(buffer));
         }
@@ -109,11 +109,11 @@ public record TooltipDisplay(boolean splitLines, boolean hideTooltip,
 
     @Override
     public TooltipDisplay rewrite(final UserConnection connection, final Protocol<?, ?, ?, ?> protocol, final boolean clientbound) {
-        if (hiddenComponents.isEmpty()) {
+        if (hiddenComponents.isEmpty() || !hasChangedIds(protocol, clientbound)) {
             return this;
         }
 
-        final IntSortedSet newHiddenComponents = new IntLinkedOpenHashSet();
+        final IntSortedSet newHiddenComponents = new IntLinkedOpenHashSet(hiddenComponents.size());
         for (final int hiddenComponent : hiddenComponents) {
             final int mappedId = Rewritable.rewriteDataComponentType(protocol, clientbound, hiddenComponent);
             if (mappedId != -1) {
@@ -121,5 +121,15 @@ public record TooltipDisplay(boolean splitLines, boolean hideTooltip,
             }
         }
         return new TooltipDisplay(splitLines, hideTooltip, newHiddenComponents);
+    }
+
+    private boolean hasChangedIds(final Protocol<?, ?, ?, ?> protocol, final boolean clientbound) {
+        for (final int hiddenComponent : hiddenComponents) {
+            final int mappedId = Rewritable.rewriteDataComponentType(protocol, clientbound, hiddenComponent);
+            if (mappedId == -1 || mappedId != hiddenComponent) {
+                return true;
+            }
+        }
+        return false;
     }
 }
