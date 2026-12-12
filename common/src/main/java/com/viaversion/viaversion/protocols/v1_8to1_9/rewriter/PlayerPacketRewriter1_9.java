@@ -28,11 +28,14 @@ import com.viaversion.viaversion.api.minecraft.GameMode;
 import com.viaversion.viaversion.api.minecraft.Vector3d;
 import com.viaversion.viaversion.api.minecraft.entities.EntityTypes1_9;
 import com.viaversion.viaversion.api.minecraft.item.Item;
+import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
 import com.viaversion.viaversion.api.protocol.remapper.PacketHandler;
 import com.viaversion.viaversion.api.protocol.remapper.PacketHandlers;
+import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.protocols.v1_8to1_9.Protocol1_8To1_9;
 import com.viaversion.viaversion.protocols.v1_8to1_9.packet.ClientboundPackets1_8;
+import com.viaversion.viaversion.protocols.v1_8to1_9.packet.ServerboundPackets1_8;
 import com.viaversion.viaversion.protocols.v1_8to1_9.packet.ServerboundPackets1_9;
 import com.viaversion.viaversion.protocols.v1_8to1_9.provider.CommandBlockProvider;
 import com.viaversion.viaversion.protocols.v1_8to1_9.provider.CompressionProvider;
@@ -40,6 +43,7 @@ import com.viaversion.viaversion.protocols.v1_8to1_9.provider.MainHandProvider;
 import com.viaversion.viaversion.protocols.v1_8to1_9.storage.ClientWorld1_9;
 import com.viaversion.viaversion.protocols.v1_8to1_9.storage.EntityTracker1_9;
 import com.viaversion.viaversion.protocols.v1_8to1_9.storage.MovementTracker;
+import com.viaversion.viaversion.protocols.v1_8to1_9.storage.TeleportPositionStorage;
 import com.viaversion.viaversion.util.ComponentUtil;
 
 public class PlayerPacketRewriter1_9 {
@@ -124,6 +128,18 @@ public class PlayerPacketRewriter1_9 {
                 });
 
                 create(Types.VAR_INT, 0); // 6 - Teleport ID was added
+
+                // Remember the target so the acknowledgement can be confirmed at it.
+                handler(wrapper -> {
+                    final EntityTracker1_9 tracker = wrapper.user().getEntityTracker(protocol);
+                    if (!wrapper.user().getProtocolInfo().protocolVersion().newerThanOrEqualTo(ProtocolVersion.v1_21_2)
+                        || !tracker.hasClientEntityId()
+                        || !tracker.getVehicleMap().containsKey(tracker.clientEntityId())) {
+                        return;
+                    }
+                    final TeleportPositionStorage storage = wrapper.user().get(TeleportPositionStorage.class);
+                    wrapper.set(Types.VAR_INT, 0, storage.addPendingPosition(tracker.getPlayerPosition()));
+                });
             }
         });
 
@@ -399,7 +415,21 @@ public class PlayerPacketRewriter1_9 {
             }
         });
 
-        protocol.cancelServerbound(ServerboundPackets1_9.ACCEPT_TELEPORTATION);
+        // The 1.8 server has no teleport acknowledgement, so confirm the target ourselves.
+        protocol.registerServerbound(ServerboundPackets1_9.ACCEPT_TELEPORTATION, null, wrapper -> {
+            final TeleportPositionStorage storage = wrapper.user().get(TeleportPositionStorage.class);
+            final Vector3d position = storage.removePendingPosition(wrapper.read(Types.VAR_INT));
+            if (position != null) {
+                final PacketWrapper confirmation = PacketWrapper.create(ServerboundPackets1_8.MOVE_PLAYER_POS, wrapper.user());
+                confirmation.write(Types.DOUBLE, position.x());
+                confirmation.write(Types.DOUBLE, position.y());
+                confirmation.write(Types.DOUBLE, position.z());
+                confirmation.write(Types.BOOLEAN, wrapper.user().get(MovementTracker.class).isGround());
+                confirmation.sendToServer(Protocol1_8To1_9.class);
+                storage.setCancelNextPosition();
+            }
+            wrapper.cancel();
+        });
         protocol.cancelServerbound(ServerboundPackets1_9.MOVE_VEHICLE);
         protocol.cancelServerbound(ServerboundPackets1_9.PADDLE_BOAT);
 
@@ -479,6 +509,12 @@ public class PlayerPacketRewriter1_9 {
             EntityTracker1_9 tracker = wrapper.user().getEntityTracker(protocol);
             tracker.setPlayerPosition(new Vector3d(wrapper.get(Types.DOUBLE, 0), wrapper.get(Types.DOUBLE, 1), wrapper.get(Types.DOUBLE, 2)));
         };
+        // Mounted 1.21.2+ clients reply at their own position, so confirm at the target and drop the reply.
+        final PacketHandler cancelTeleportReply = wrapper -> {
+            if (wrapper.user().get(TeleportPositionStorage.class).takeCancelNextPosition()) {
+                wrapper.cancel();
+            }
+        };
         protocol.registerServerbound(ServerboundPackets1_9.MOVE_PLAYER_POS, new PacketHandlers() {
             @Override
             public void register() {
@@ -488,6 +524,7 @@ public class PlayerPacketRewriter1_9 {
                 map(Types.BOOLEAN); // 3 - Ground
                 handler(onGroundHandler);
                 handler(positionHandler);
+                handler(cancelTeleportReply);
             }
         });
         protocol.registerServerbound(ServerboundPackets1_9.MOVE_PLAYER_POS_ROT, new PacketHandlers() {
@@ -501,6 +538,7 @@ public class PlayerPacketRewriter1_9 {
                 map(Types.BOOLEAN); // 5 - Ground
                 handler(onGroundHandler);
                 handler(positionHandler);
+                handler(cancelTeleportReply);
             }
         });
         protocol.registerServerbound(ServerboundPackets1_9.MOVE_PLAYER_ROT, new PacketHandlers() {
