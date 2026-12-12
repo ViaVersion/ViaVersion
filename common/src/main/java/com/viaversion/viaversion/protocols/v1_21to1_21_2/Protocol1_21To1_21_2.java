@@ -101,7 +101,7 @@ public final class Protocol1_21To1_21_2 extends AbstractProtocol<ClientboundPack
             // Use this to send required player move statuses on 1.8 servers
             if (wrapper.user().getProtocolInfo().serverProtocolVersion().olderThanOrEqualTo(ProtocolVersion.v1_8)) {
                 final MovementTracker tracker = wrapper.user().get(MovementTracker.class);
-                if (tracker == null || tracker.endClientTick() || !entityRewriter.tracker(wrapper.user()).hasClientEntityId()) {
+                if (tracker == null || tracker.endClientTick() || !entityRewriter.tracker(wrapper.user()).hasClientEntityId() || !tracker.countMovement()) {
                     return;
                 }
 

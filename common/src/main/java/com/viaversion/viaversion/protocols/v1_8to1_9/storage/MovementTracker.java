@@ -22,9 +22,11 @@ import com.viaversion.viaversion.api.connection.StorableObject;
 public class MovementTracker implements StorableObject {
     private static final long IDLE_PACKET_DELAY = 50L; // Update every 50ms (20tps)
     private static final long IDLE_PACKET_LIMIT = 20; // Max 20 ticks behind
+    private static final int DEATH_MOVEMENT_PACKETS = 20; // Length of the death animation in ticks
     private long nextIdlePacket;
     private boolean ground;
     private boolean movementReceivedThisTick;
+    private int deathMovementPackets = -1; // -1 while alive
 
     public void markMovementReceived() {
         this.movementReceivedThisTick = true;
@@ -52,5 +54,24 @@ public class MovementTracker implements StorableObject {
 
     public void setGround(boolean ground) {
         this.ground = ground;
+    }
+
+    public void setDead(boolean dead) {
+        if (!dead) {
+            this.deathMovementPackets = -1;
+        } else if (this.deathMovementPackets == -1) {
+            this.deathMovementPackets = 0;
+        }
+    }
+
+    public boolean countMovement() {
+        if (this.deathMovementPackets == -1) {
+            return true;
+        }
+        if (this.deathMovementPackets < DEATH_MOVEMENT_PACKETS) {
+            this.deathMovementPackets++;
+            return true;
+        }
+        return false;
     }
 }
