@@ -17,11 +17,13 @@
  */
 package com.viaversion.viaversion.protocols.v26_3to26_4.rewriter;
 
+import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.data.entity.TrackedEntity;
 import com.viaversion.viaversion.api.minecraft.entities.EntityType;
 import com.viaversion.viaversion.api.minecraft.entities.EntityTypes26_4;
 import com.viaversion.viaversion.api.minecraft.entitydata.types.EntityDataTypes26_3;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
+import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPacket26_3;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPackets26_3;
@@ -93,7 +95,7 @@ public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPa
                     wrapper.passthrough(Types.DOUBLE); // Z
                     wrapper.passthrough(Types.VAR_INT); // Ticks
                 }
-                wrapper.write(Types.BOOLEAN, false); // Start immediately
+                wrapper.write(Types.BOOLEAN, immediateSteppedInterpolation(wrapper.user())); // Start immediately
             } else {
                 wrapper.passthrough(Types.DOUBLE); // X
                 wrapper.passthrough(Types.DOUBLE); // Y
@@ -156,8 +158,13 @@ public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPa
 
         final int flags = wrapper.passthrough(Types.VAR_INT);
         if ((flags >> 1) != 0) {
-            wrapper.write(Types.BOOLEAN, false); // Start immediately
+            wrapper.write(Types.BOOLEAN, immediateSteppedInterpolation(wrapper.user())); // Start immediately
         }
+    }
+
+    private static boolean immediateSteppedInterpolation(final UserConnection connection) {
+        // < 26.3 linear handler always starts interpolating immediately
+        return connection.getProtocolInfo().serverProtocolVersion().olderThan(ProtocolVersion.v26_3);
     }
 
     @Override
