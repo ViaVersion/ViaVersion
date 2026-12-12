@@ -46,7 +46,6 @@ import com.viaversion.viaversion.api.type.Type;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.data.entity.DimensionDataImpl;
 import com.viaversion.viaversion.rewriter.entitydata.EntityDataFilter;
-import com.viaversion.viaversion.rewriter.entitydata.EntityDataHandlerEvent;
 import com.viaversion.viaversion.rewriter.entitydata.EntityDataHandlerEventImpl;
 import com.viaversion.viaversion.util.Key;
 import com.viaversion.viaversion.util.TagUtil;
@@ -55,6 +54,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
 import org.checkerframework.checker.nullness.qual.Nullable;
@@ -63,6 +63,8 @@ public abstract class EntityRewriter<C extends ClientboundPacketType, T extends 
     extends RewriterBase<T> implements com.viaversion.viaversion.api.rewriter.EntityRewriter<T> {
     protected final List<EntityDataFilter> entityDataFilters = new ArrayList<>();
     protected final boolean trackMappedType;
+    private final Map<EntityType, List<EntityDataFilter>> filtersByType = new ConcurrentHashMap<>();
+    private final List<EntityDataFilter> untrackedFilters = new ArrayList<>(); // Filters without an entity type
     protected Mappings typeMappings;
     private EntityType fallingBlockType;
 
@@ -116,25 +118,55 @@ public abstract class EntityRewriter<C extends ClientboundPacketType, T extends 
     public void registerFilter(EntityDataFilter filter) {
         Preconditions.checkArgument(!entityDataFilters.contains(filter));
         entityDataFilters.add(filter);
+        filtersByType.clear();
+        if (filter.type() == null) {
+            untrackedFilters.add(filter);
+        }
+    }
+
+    private List<EntityDataFilter> filters(@Nullable final EntityType type) {
+        if (type == null) {
+            return untrackedFilters;
+        }
+
+        List<EntityDataFilter> filters = filtersByType.get(type);
+        if (filters == null) {
+            filters = new ArrayList<>();
+            for (final EntityDataFilter filter : entityDataFilters) {
+                if (filter.isFilteredType(type)) {
+                    filters.add(filter);
+                }
+            }
+            filtersByType.put(type, filters);
+        }
+        return filters;
     }
 
     @Override
     public void handleEntityData(final int entityId, final List<EntityData> dataList, final UserConnection connection) {
         final TrackedEntity entity = tracker(connection).entity(entityId);
         final EntityType type = entity != null ? entity.entityType() : null;
+        final List<EntityDataFilter> filters = filters(type);
 
         // Iterate over indexed list to allow for removal and addition of elements, decrease current index and size if an element is removed
+        EntityDataHandlerEventImpl event = null;
         int size = dataList.size();
         for (int i = 0; i < size; i++) {
             final EntityData entityData = dataList.get(i);
-            EntityDataHandlerEvent event = null;
-            for (final EntityDataFilter filter : entityDataFilters) {
-                if (!filter.isFiltered(type, entityData)) {
+            boolean handled = false;
+            for (int j = 0, filterCount = filters.size(); j < filterCount; j++) {
+                final EntityDataFilter filter = filters.get(j);
+                if (!filter.isFilteredData(entityData)) {
                     continue;
                 }
-                if (event == null) {
+                if (!handled) {
                     // Instantiate lazily and share event instance
-                    event = new EntityDataHandlerEventImpl(connection, entity, entityId, entityData, dataList);
+                    if (event == null) {
+                        event = new EntityDataHandlerEventImpl(connection, entity, entityId, entityData, dataList);
+                    } else {
+                        event.reset(entityData);
+                    }
+                    handled = true;
                 }
 
                 try {
@@ -154,7 +186,7 @@ public abstract class EntityRewriter<C extends ClientboundPacketType, T extends 
                 }
             }
 
-            if (event != null && event.hasExtraData()) {
+            if (handled && event.hasExtraData()) {
                 // Finally, add newly created entity data
                 dataList.addAll(event.extraData());
             }

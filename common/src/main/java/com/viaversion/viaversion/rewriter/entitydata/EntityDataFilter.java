@@ -97,10 +97,29 @@ public record EntityDataFilter(@Nullable EntityType type, boolean filterFamily,
      * @return whether the data should be filtered
      */
     public boolean isFiltered(@Nullable EntityType type, EntityData entityData) {
-        // Check if no specific index is filtered or the indexes are equal
-        // Then check if the filter has no entity type or the type is equal to or part of the filtered parent type
+        return isFilteredData(entityData) && isFilteredType(type);
+    }
+
+    /**
+     * Returns whether entity data of the given entity type can be handled by this filter.
+     *
+     * @param type entity type, or null if untracked
+     * @return whether the entity type is filtered
+     */
+    public boolean isFilteredType(@Nullable EntityType type) {
+        // Check if the filter has no entity type or the type is equal to or part of the filtered parent type
+        return this.type == null || matchesType(type);
+    }
+
+    /**
+     * Returns whether the entity data should be handled by this filter, without checking the entity type.
+     *
+     * @param entityData entity data
+     * @return whether the data's index and type are filtered
+     */
+    public boolean isFilteredData(EntityData entityData) {
+        // Check if no specific index is filtered or the indexes are equal, same for the data type
         return (this.index == -1 || entityData.id() == this.index)
-            && (this.type == null || matchesType(type))
             && (this.dataType == null || entityData.dataType() == this.dataType);
     }
 

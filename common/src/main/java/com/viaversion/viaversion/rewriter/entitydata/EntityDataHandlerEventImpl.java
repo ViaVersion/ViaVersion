@@ -31,7 +31,7 @@ public class EntityDataHandlerEventImpl implements EntityDataHandlerEvent {
     private final TrackedEntity trackedEntity;
     private final int entityId;
     private final List<EntityData> dataList;
-    private final EntityData data;
+    private EntityData data;
     private List<EntityData> extraData;
     private boolean cancel;
 
@@ -41,6 +41,17 @@ public class EntityDataHandlerEventImpl implements EntityDataHandlerEvent {
         this.entityId = entityId;
         this.data = data;
         this.dataList = dataList;
+    }
+
+    /**
+     * Reuses this event for another entity data entry of the same list.
+     *
+     * @param data next entity data to handle
+     */
+    public void reset(EntityData data) {
+        this.data = data;
+        this.extraData = null;
+        this.cancel = false;
     }
 
     @Override
