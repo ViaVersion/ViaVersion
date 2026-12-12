@@ -21,11 +21,7 @@ import com.viaversion.viaversion.api.Via;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.data.entity.EntityTracker;
 import com.viaversion.viaversion.api.minecraft.ChunkPosition;
-import com.viaversion.viaversion.api.minecraft.chunks.Chunk;
-import com.viaversion.viaversion.api.minecraft.chunks.ChunkSection;
-import com.viaversion.viaversion.api.minecraft.chunks.DataPalette;
-import com.viaversion.viaversion.api.minecraft.chunks.DataPaletteImpl;
-import com.viaversion.viaversion.api.minecraft.chunks.PaletteType;
+import com.viaversion.viaversion.api.minecraft.chunks.*;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
 import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import com.viaversion.viaversion.api.type.Type;
@@ -40,8 +36,6 @@ import com.viaversion.viaversion.protocols.v26_3to26_4.storage.ProtocolStorables
 import com.viaversion.viaversion.rewriter.block.BlockRewriter1_21_5;
 import com.viaversion.viaversion.util.CompactArrayUtil;
 import com.viaversion.viaversion.util.MathUtil;
-
-import java.util.Arrays;
 
 import static com.viaversion.viaversion.util.MathUtil.ceilLog2;
 
@@ -129,24 +123,31 @@ public final class BlockPacketRewriter26_4 extends BlockRewriter1_21_5<Clientbou
         // 1.15 rewriter copies 256 entries and the source palettes are 64 entries each
         final DataPalette[] palettes1_15 = { sections[0], sections[1], sections[2], sections[3] };
         final DataPaletteImpl result = new DataPaletteImpl(ChunkSection.SIZE, 0);
-        for (final DataPalette palette : palettes1_15) {
-            for (int i = 0; i < palette.size(); i++) {
-                result.addId(palette.idByIndex(i));
-            }
-        }
-        if (result.size() > 1) {
-            for (int y = 0; y < 16; y++) {
-                for (int z = 0; z < 16; z++) {
-                    int paletteId = z / 4;
-                    int paletteZ = z % 4;
-                    for (int x = 0; x < 16; x++) {
-                        result.setIdAt(result.index(x, y, z), palettes1_15[paletteId].idAt(paletteZ << 4 | x));
-                    }
+        for (int z = 0; z < 16; z++) {
+            final int paletteId = z / 4;
+            final int paletteZ = z % 4;
+            for (int x = 0; x < 16; x++) {
+                final int columnId = palettes1_15[paletteId].idAt(paletteZ << 4 | x);
+                for (int y = 0; y < 16; y++) {
+                    result.setIdAt(result.index(x, y, z), columnId);
                 }
             }
         }
-        // palettes are identical in each section because 1.15 only has data for each column
-        Arrays.fill(sections, result);
+        final int paletteSize = result.size();
+        final int bitsPerValue = ceilLog2(paletteSize);
+        final int valuesPerLong = bitsPerValue > 0 ? 64 / bitsPerValue : 0;
+        final long[] packed = bitsPerValue > 0 ? result.createPackedValues(bitsPerValue, ChunkSection.SIZE, true) : null;
+        // palettes are identical in each section because 1.14 only has column-wise data, so just replicate them
+        for (int i = 0; i < sections.length; i++) {
+            final DataPaletteImpl section = new DataPaletteImpl(ChunkSection.SIZE, paletteSize);
+            for (int j = 0; j < paletteSize; j++) {
+                section.addId(result.idByIndex(j));
+            }
+            if (packed != null) {
+                section.setPaletteIndexes(packed, bitsPerValue, valuesPerLong);
+            }
+            sections[i] = section;
+        }
     }
 
     // Zooms like the 26.3 client did in BiomeManager#getBiome, which 26.4 servers now do when generating chunks
