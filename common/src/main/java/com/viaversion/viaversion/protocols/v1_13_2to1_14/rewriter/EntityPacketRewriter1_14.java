@@ -170,7 +170,7 @@ public class EntityPacketRewriter1_14 extends EntityRewriter<ClientboundPackets1
                 handler(trackerAndRewriterHandler(Types1_14.ENTITY_DATA_LIST, EntityTypes1_14.PLAYER));
                 handler(wrapper -> {
                     EntityTracker1_14 tracker = wrapper.user().getEntityTracker(protocol);
-                    tracker.setDying(wrapper.get(Types.VAR_INT, 0), false);
+                    tracker.removeDying(wrapper.get(Types.VAR_INT, 0));
                 });
             }
         });
@@ -263,7 +263,7 @@ public class EntityPacketRewriter1_14 extends EntityRewriter<ClientboundPackets1
             final byte event = wrapper.passthrough(Types.BYTE);
             if (event == 3) {
                 EntityTracker1_14 tracker = tracker(wrapper.user());
-                tracker.setDying(entityId, true);
+                tracker.addDying(entityId);
 
                 if (tracker.clientEntityId() != entityId) {
                     // Set dying pose immediately
