@@ -17,6 +17,7 @@
  */
 package com.viaversion.viaversion.protocols.v1_21_4to1_21_5.rewriter;
 
+import com.google.gson.JsonElement;
 import com.viaversion.nbt.tag.CompoundTag;
 import com.viaversion.nbt.tag.ListTag;
 import com.viaversion.nbt.tag.StringTag;
@@ -24,6 +25,9 @@ import com.viaversion.nbt.tag.Tag;
 import com.viaversion.viaversion.api.Via;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.data.StructuredDataKey;
+import com.viaversion.viaversion.api.protocol.packet.State;
+import com.viaversion.viaversion.api.type.Types;
+import com.viaversion.viaversion.protocols.base.ClientboundLoginPackets;
 import com.viaversion.viaversion.protocols.v1_21_4to1_21_5.Protocol1_21_4To1_21_5;
 import com.viaversion.viaversion.protocols.v1_21to1_21_2.packet.ClientboundPacket1_21_2;
 import com.viaversion.viaversion.rewriter.text.JsonNBTComponentRewriter;
@@ -43,6 +47,29 @@ public final class ComponentRewriter1_21_5 extends JsonNBTComponentRewriter<Clie
 
     public ComponentRewriter1_21_5(final Protocol1_21_4To1_21_5 protocol) {
         super(protocol, ReadType.NBT);
+    }
+
+    @Override
+    public void registerLoginDisconnect() {
+        // Still json, but hover and click events have to be converted like in nbt components
+        protocol.registerClientbound(State.LOGIN, ClientboundLoginPackets.LOGIN_DISCONNECT, wrapper -> {
+            final JsonElement reason = wrapper.read(Types.COMPONENT);
+            try {
+                final Tag tag = TagUtil.handleDeep(uglyJsonToTagUncaught(wrapper.user(), reason.toString()), (key, child) -> {
+                    // Item components need registries the client does not have yet
+                    if ("hover_event".equals(key) && child instanceof final CompoundTag hoverEvent && "show_item".equals(hoverEvent.getString("action"))) {
+                        hoverEvent.remove("components");
+                    }
+                    return child;
+                });
+                wrapper.write(Types.COMPONENT, SerializerVersion.V1_21_6.toJson(SerializerVersion.V1_21_6.toComponent(tag)));
+            } catch (final Exception e) {
+                if (Via.getConfig().logTextComponentConversionErrors()) {
+                    Via.getPlatform().getLogger().log(Level.SEVERE, "Error converting json text component: " + StringUtil.forLogging(reason), e);
+                }
+                wrapper.write(Types.COMPONENT, reason);
+            }
+        });
     }
 
     @Override
