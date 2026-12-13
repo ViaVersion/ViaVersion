@@ -78,6 +78,8 @@ import com.viaversion.viaversion.util.ComponentUtil;
 import com.viaversion.viaversion.util.Key;
 import com.viaversion.viaversion.util.TagUtil;
 import io.netty.channel.ChannelPipeline;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.security.MessageDigest;
@@ -93,6 +95,8 @@ public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket
     public static final MappingData26_4 MAPPINGS = new MappingData26_4();
     private static final byte ENCRYPTION_OPTION = 1;
     private static final byte COMPRESSION_OPTION = 2;
+    private static final int STATUS_INTENT = 1;
+    private static final String ORIGIN_ADDRESS_PARAM = "_o=";
     private final EntityPacketRewriter26_4 entityRewriter = new EntityPacketRewriter26_4(this);
     private final BlockItemPacketRewriter26_4 itemRewriter = new BlockItemPacketRewriter26_4(this);
     private final BlockPacketRewriter26_4 blockRewriter = new BlockPacketRewriter26_4(this);
@@ -221,13 +225,7 @@ public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket
             dispenseBehaviorsPacket.send(Protocol26_3To26_4.class);
         });
 
-        // Client intention now allows additional query params, but those are backwards compatible.
-        // Strip down if needed to stay under the old 255 limit
-        registerServerbound(State.HANDSHAKE, ServerboundHandshakePackets.CLIENT_INTENTION, wrapper -> {
-            wrapper.passthrough(Types.VAR_INT); // Protocol version
-            final String host = wrapper.read(Types.STRING);
-            wrapper.write(Types.STRING, stripQueryParams(host));
-        });
+        registerServerbound(State.HANDSHAKE, ServerboundHandshakePackets.CLIENT_INTENTION, this::handleClientIntention);
 
         registerClientbound(State.LOGIN, ClientboundLoginPackets.LOGIN_FINISHED, wrapper -> {
             wrapper.passthrough(Types.UUID); // UUID
@@ -400,6 +398,52 @@ public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket
         final PacketWrapper disconnect = PacketWrapper.create(ClientboundLoginPackets.LOGIN_DISCONNECT, user);
         disconnect.write(Types.COMPONENT, ComponentUtil.plainToJson(reason));
         disconnect.sendFuture(Protocol26_3To26_4.class).addListener(future -> user.getChannel().close());
+    }
+
+    private void handleClientIntention(final PacketWrapper wrapper) {
+        wrapper.passthrough(Types.VAR_INT); // Protocol version
+        String host = wrapper.read(Types.STRING);
+        int port = wrapper.read(Types.UNSIGNED_SHORT);
+        final int intent = wrapper.read(Types.VAR_INT);
+
+        // If the resolved address differs from the entered one (e.g. SRV records), 26.4 clients send the resolved one with the entered one in the _o query param.
+        // Older clients sent the resolved address when joining, but the entered one when pinging. Proxies like TCPShield reject the unknown param
+        final int forwardedStart = host.indexOf('\0'); // Bungee's forwarding data
+        final String hostPart = forwardedStart == -1 ? host : host.substring(0, forwardedStart);
+        final int queryStart = hostPart.indexOf('?');
+        if (queryStart != -1) {
+            String origin = null;
+            final StringBuilder remainingQuery = new StringBuilder();
+            for (final String param : hostPart.substring(queryStart + 1).split("&")) {
+                if (param.startsWith(ORIGIN_ADDRESS_PARAM)) {
+                    origin = URLDecoder.decode(param.substring(ORIGIN_ADDRESS_PARAM.length()), StandardCharsets.UTF_8);
+                    continue;
+                }
+                if (!remainingQuery.isEmpty()) {
+                    remainingQuery.append('&');
+                }
+                remainingQuery.append(param);
+            }
+
+            if (origin != null) {
+                String mappedHost = hostPart.substring(0, queryStart);
+                final int portStart = intent == STATUS_INTENT ? origin.lastIndexOf(':') : -1;
+                if (portStart != -1) {
+                    try {
+                        port = Integer.parseInt(origin.substring(portStart + 1));
+                        mappedHost = origin.substring(0, portStart);
+                    } catch (final NumberFormatException ignored) {
+                    }
+                }
+
+                host = mappedHost + (remainingQuery.isEmpty() ? "" : "?" + remainingQuery) + (forwardedStart == -1 ? "" : host.substring(forwardedStart));
+            }
+        }
+
+        // Other query params are backwards compatible, strip them down if needed to stay under the old 255 limit
+        wrapper.write(Types.STRING, stripQueryParams(host));
+        wrapper.write(Types.UNSIGNED_SHORT, port);
+        wrapper.write(Types.VAR_INT, intent);
     }
 
     private static String stripQueryParams(final String host) {
