@@ -132,7 +132,7 @@ public class PlayerPacketRewriter1_9 {
                 // Remember the target so the acknowledgement can be confirmed at it.
                 handler(wrapper -> {
                     final EntityTracker1_9 tracker = wrapper.user().getEntityTracker(protocol);
-                    if (!wrapper.user().getProtocolInfo().protocolVersion().newerThanOrEqualTo(ProtocolVersion.v1_21_2)
+                    if (wrapper.user().getProtocolInfo().protocolVersion().olderThan(ProtocolVersion.v1_21_2)
                         || !tracker.hasClientEntityId()
                         || !tracker.getVehicleMap().containsKey(tracker.clientEntityId())) {
                         return;
@@ -326,6 +326,10 @@ public class PlayerPacketRewriter1_9 {
                     int gamemode = wrapper.get(Types.UNSIGNED_BYTE, 0);
                     tracker.setGameMode(GameMode.getById(gamemode));
 
+                    if (tracker.hasClientEntityId()) {
+                        tracker.getVehicleMap().remove(tracker.clientEntityId());
+                    }
+
                     ClientWorld1_9 clientWorld = (ClientWorld1_9) wrapper.user().storables(protocol).clientWorld();
                     int dimensionId = wrapper.get(Types.INT, 0);
 
@@ -424,7 +428,7 @@ public class PlayerPacketRewriter1_9 {
                 confirmation.write(Types.DOUBLE, position.x());
                 confirmation.write(Types.DOUBLE, position.y());
                 confirmation.write(Types.DOUBLE, position.z());
-                confirmation.write(Types.BOOLEAN, wrapper.user().get(MovementTracker.class).isGround());
+                confirmation.write(Types.BOOLEAN, false); // always sent as false
                 confirmation.sendToServer(Protocol1_8To1_9.class);
                 storage.setCancelNextPosition();
             }

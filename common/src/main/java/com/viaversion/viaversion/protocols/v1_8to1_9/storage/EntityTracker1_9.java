@@ -146,6 +146,7 @@ public class EntityTracker1_9 extends EntityTrackerBase {
     @Override
     public @Nullable TrackedEntity removeEntity(int entityId) {
         vehicleMap.remove(entityId);
+        vehicleMap.int2IntEntrySet().removeIf(entry -> entry.getIntValue() == entityId);
         uuidMap.remove(entityId);
         validBlocking.remove(entityId);
         knownHolograms.remove(entityId);
