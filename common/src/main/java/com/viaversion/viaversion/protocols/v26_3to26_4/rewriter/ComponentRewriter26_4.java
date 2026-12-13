@@ -39,6 +39,8 @@ public final class ComponentRewriter26_4 extends NBTComponentRewriter<Clientboun
             return;
         }
 
+        BlockItemPacketRewriter26_4.keepLongTooltipLines(componentsTag);
+
         final NumberTag damage = TagUtil.getNamespacedNumberTag(componentsTag, "damage");
         if (damage == null || TagUtil.containsNamespaced(componentsTag, "unbreakable")) {
             return;
