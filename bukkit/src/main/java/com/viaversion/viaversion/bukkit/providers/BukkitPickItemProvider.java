@@ -47,6 +47,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.BannerMeta;
 import org.bukkit.inventory.meta.BlockStateMeta;
+import org.bukkit.material.Directional;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 public class BukkitPickItemProvider extends PickItemProvider {
@@ -353,12 +354,35 @@ public class BukkitPickItemProvider extends PickItemProvider {
                             // Wall signs, torches, banners, heads and coral fans pick their standing item
                             type = Material.getMaterial(type.name().replace("WALL_", ""));
                         }
+                    } else {
+                        final String name = type.name();
+                        if (name.equals("SIGN_POST") || name.equals("WALL_SIGN")) {
+                            type = Material.getMaterial("SIGN");
+                        } else if (name.equals("STANDING_BANNER") || name.equals("WALL_BANNER")) {
+                            final ItemStack item = new ItemStack(Material.getMaterial("BANNER"), 1, ((Banner) block.getState()).getBaseColor().getDyeData());
+                            addBannerPatterns(block, item);
+                            return item;
+                        } else if (name.equals("MOB_SPAWNER")) {
+                            return null;
+                        }
                     }
                     if (type == null || !type.isItem()) {
                         return null;
                     }
                     if (version.olderThan(ProtocolVersion.v1_13)) {
-                        return new ItemStack(type, 1, (short) 0, block.getData());
+                        // The block data also holds facing, growth or power; use the damage the block drops with instead
+                        short damage = block.getData();
+                        if (type.getNewData(block.getData()) instanceof Directional) {
+                            damage = 0;
+                        } else {
+                            for (final ItemStack drop : block.getDrops()) {
+                                if (drop.getType() == type) {
+                                    damage = drop.getDurability();
+                                    break;
+                                }
+                            }
+                        }
+                        return new ItemStack(type, 1, damage);
                     }
 
                     final ItemStack item = new ItemStack(type);
