@@ -34,6 +34,7 @@ import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.ItemFrame;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemFactory;
@@ -98,10 +99,6 @@ public class BukkitPickItemProvider extends PickItemProvider {
 
     @Override
     public void pickItemFromEntity(final UserConnection connection, final int entityId, final boolean includeData) {
-        if (!HAS_SPAWN_EGG_METHOD && GET_SPAWN_EGG_ITEMSTACK_METHOD == null) {
-            return;
-        }
-
         final UUID uuid = connection.getProtocolInfo().getUuid();
         final Player player = plugin.getServer().getPlayer(uuid);
         if (player == null) {
@@ -114,6 +111,17 @@ public class BukkitPickItemProvider extends PickItemProvider {
                 .findAny()
                 .orElse(null);
             if (entity == null) {
+                return;
+            }
+
+            if (entity instanceof final ItemFrame itemFrame) {
+                // The framed item, or the frame itself when empty
+                final ItemStack item = itemFrame.getItem();
+                pickItem(player, item.getType() != Material.AIR ? item : new ItemStack(Material.valueOf(entity.getType().name())));
+                return;
+            }
+
+            if (!HAS_SPAWN_EGG_METHOD && GET_SPAWN_EGG_ITEMSTACK_METHOD == null) {
                 return;
             }
 
@@ -224,12 +232,17 @@ public class BukkitPickItemProvider extends PickItemProvider {
                 return legacy != null ? (block, includeData) -> legacy.blockToItem(block) : (b, i) -> null;
             } else if (PaperViaInjector.hasMethod(Material.class, "isItem")) {
                 return (block, includeData) -> {
-                    if (!block.getType().isItem()) {
+                    Material type = block.getType();
+                    if (!type.isItem() && version.newerThanOrEqualTo(ProtocolVersion.v1_13)) {
+                        // Wall signs, torches, banners, heads and coral fans pick their standing item
+                        type = Material.getMaterial(type.name().replace("WALL_", ""));
+                    }
+                    if (type == null || !type.isItem()) {
                         return null;
                     }
                     return version.newerThanOrEqualTo(ProtocolVersion.v1_13)
-                        ? new ItemStack(block.getType())
-                        : new ItemStack(block.getType(), 1, (short) 0, block.getData());
+                        ? new ItemStack(type)
+                        : new ItemStack(type, 1, (short) 0, block.getData());
                 };
             } else {
                 return (block, includeData) -> null;
