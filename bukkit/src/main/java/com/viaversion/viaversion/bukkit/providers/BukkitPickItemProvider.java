@@ -35,6 +35,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Banner;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockState;
 import org.bukkit.block.data.type.TechnicalPiston;
 import org.bukkit.entity.Boat;
 import org.bukkit.entity.Entity;
@@ -42,6 +43,7 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.ItemFrame;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemFactory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
@@ -332,9 +334,8 @@ public class BukkitPickItemProvider extends PickItemProvider {
 
                     final ItemStack item = new ItemStack(type, 1);
                     addBannerPatterns(block, item);
-                    if (includeData && item.getItemMeta() instanceof final BlockStateMeta blockStateMeta) {
-                        blockStateMeta.setBlockState(block.getState());
-                        item.setItemMeta(blockStateMeta);
+                    if (includeData) {
+                        addBlockState(block, item);
                     }
                     return item;
                 };
@@ -387,6 +388,9 @@ public class BukkitPickItemProvider extends PickItemProvider {
 
                     final ItemStack item = new ItemStack(type);
                     addBannerPatterns(block, item);
+                    if (includeData) {
+                        addBlockState(block, item);
+                    }
                     return item;
                 };
             } else {
@@ -408,6 +412,15 @@ public class BukkitPickItemProvider extends PickItemProvider {
                 return "";
             }
             return CLONE_ITEMS.get(name);
+        }
+
+        private static void addBlockState(final Block block, final ItemStack item) {
+            final BlockState state = block.getState();
+            // Older clients copied the block entity data they had, which never included container contents
+            if (!(state instanceof InventoryHolder) && item.getItemMeta() instanceof final BlockStateMeta blockStateMeta) {
+                blockStateMeta.setBlockState(state);
+                item.setItemMeta(blockStateMeta);
+            }
         }
 
         private static void addBannerPatterns(final Block block, final ItemStack item) {
