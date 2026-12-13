@@ -26,7 +26,11 @@ public record IdentityMappings(int size, int mappedSize) implements Mappings {
 
     @Override
     public int getNewId(final int id) {
-        return id >= 0 && id < size ? id : -1;
+        if (id < 0 || id >= size
+            || mappedSize != -1 && id >= mappedSize) { // For inverse gets on newly added ids at the end
+            return -1;
+        }
+        return id;
     }
 
     @Override
