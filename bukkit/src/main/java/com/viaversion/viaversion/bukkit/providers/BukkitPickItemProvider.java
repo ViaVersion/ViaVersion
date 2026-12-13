@@ -26,12 +26,15 @@ import com.viaversion.viaversion.bukkit.platform.PaperViaInjector;
 import com.viaversion.viaversion.bukkit.util.LegacyBlockToItem;
 import com.viaversion.viaversion.protocols.v1_21_2to1_21_4.provider.PickItemProvider;
 import java.lang.reflect.Method;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
+import org.bukkit.entity.Boat;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.ItemFrame;
@@ -41,6 +44,7 @@ import org.bukkit.inventory.ItemFactory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.BlockStateMeta;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 public class BukkitPickItemProvider extends PickItemProvider {
     private static final BlockToItem BLOCK_TO_ITEM = BlockToItem.build();
@@ -49,6 +53,10 @@ public class BukkitPickItemProvider extends PickItemProvider {
 
     private static final boolean HAS_SPAWN_EGG_METHOD = PaperViaInjector.hasMethod(ItemFactory.class, Material.class, "getSpawnEgg", EntityType.class);
     private static final Method GET_SPAWN_EGG_ITEMSTACK_METHOD;
+    private static final boolean HAS_BOAT_TYPE = PaperViaInjector.hasMethod(Boat.class, "getBoatType");
+    private static final boolean HAS_WOOD_TYPE = PaperViaInjector.hasMethod(Boat.class, "getWoodType");
+    // Entity type names (old and new) to the item vanilla picks, then its pre-1.13 name
+    private static final Map<String, String[]> ENTITY_ITEMS = new HashMap<>();
 
     private static final double BLOCK_RANGE = 4.5 + 1;
     private static final double BLOCK_RANGE_SQUARED = BLOCK_RANGE * BLOCK_RANGE;
@@ -65,6 +73,26 @@ public class BukkitPickItemProvider extends PickItemProvider {
         } else {
             GET_SPAWN_EGG_ITEMSTACK_METHOD = null;
         }
+
+        ENTITY_ITEMS.put("PAINTING", new String[]{"PAINTING"});
+        ENTITY_ITEMS.put("ARMOR_STAND", new String[]{"ARMOR_STAND"});
+        ENTITY_ITEMS.put("ENDER_CRYSTAL", new String[]{"END_CRYSTAL"});
+        ENTITY_ITEMS.put("END_CRYSTAL", new String[]{"END_CRYSTAL"});
+        ENTITY_ITEMS.put("LEASH_HITCH", new String[]{"LEAD", "LEASH"});
+        ENTITY_ITEMS.put("LEASH_KNOT", new String[]{"LEAD"});
+        ENTITY_ITEMS.put("MINECART", new String[]{"MINECART"});
+        ENTITY_ITEMS.put("MINECART_MOB_SPAWNER", new String[]{"MINECART"});
+        ENTITY_ITEMS.put("SPAWNER_MINECART", new String[]{"MINECART"});
+        ENTITY_ITEMS.put("MINECART_CHEST", new String[]{"CHEST_MINECART", "STORAGE_MINECART"});
+        ENTITY_ITEMS.put("CHEST_MINECART", new String[]{"CHEST_MINECART"});
+        ENTITY_ITEMS.put("MINECART_FURNACE", new String[]{"FURNACE_MINECART", "POWERED_MINECART"});
+        ENTITY_ITEMS.put("FURNACE_MINECART", new String[]{"FURNACE_MINECART"});
+        ENTITY_ITEMS.put("MINECART_TNT", new String[]{"TNT_MINECART", "EXPLOSIVE_MINECART"});
+        ENTITY_ITEMS.put("TNT_MINECART", new String[]{"TNT_MINECART"});
+        ENTITY_ITEMS.put("MINECART_HOPPER", new String[]{"HOPPER_MINECART"});
+        ENTITY_ITEMS.put("HOPPER_MINECART", new String[]{"HOPPER_MINECART"});
+        ENTITY_ITEMS.put("MINECART_COMMAND", new String[]{"COMMAND_BLOCK_MINECART", "COMMAND_MINECART"});
+        ENTITY_ITEMS.put("COMMAND_BLOCK_MINECART", new String[]{"COMMAND_BLOCK_MINECART"});
     }
 
     public BukkitPickItemProvider(final ViaVersionPlugin plugin) {
@@ -121,6 +149,12 @@ public class BukkitPickItemProvider extends PickItemProvider {
                 return;
             }
 
+            final Material entityItem = entityItem(entity);
+            if (entityItem != null) {
+                pickItem(player, new ItemStack(entityItem));
+                return;
+            }
+
             if (!HAS_SPAWN_EGG_METHOD && GET_SPAWN_EGG_ITEMSTACK_METHOD == null) {
                 return;
             }
@@ -142,6 +176,46 @@ public class BukkitPickItemProvider extends PickItemProvider {
                 throw new RuntimeException(e);
             }
         }, player);
+    }
+
+    private static @Nullable Material entityItem(final Entity entity) {
+        final String type = entity.getType().name();
+        if (!(entity instanceof final Boat boat)) {
+            final String[] items = ENTITY_ITEMS.get(type);
+            return items != null ? material(items) : null;
+        }
+
+        // 1.21.2+ has an entity type per boat
+        final Material typeItem = type.equals("BOAT") ? null : material(type);
+        if (typeItem != null) {
+            return typeItem;
+        }
+
+        final String wood;
+        if (HAS_BOAT_TYPE) {
+            wood = boat.getBoatType().name();
+        } else if (HAS_WOOD_TYPE) {
+            final String species = boat.getWoodType().name();
+            wood = species.equals("GENERIC") ? "OAK" : species.equals("REDWOOD") ? "SPRUCE" : species;
+        } else {
+            wood = "OAK";
+        }
+
+        final boolean chest = type.equals("CHEST_BOAT");
+        if (wood.equals("BAMBOO")) {
+            return material(chest ? "BAMBOO_CHEST_RAFT" : "BAMBOO_RAFT");
+        }
+        return material(wood + (chest ? "_CHEST_BOAT" : "_BOAT"), wood.equals("OAK") ? "BOAT" : "BOAT_" + wood);
+    }
+
+    private static @Nullable Material material(final String... names) {
+        for (final String name : names) {
+            final Material material = Material.getMaterial(name);
+            if (material != null) {
+                return material;
+            }
+        }
+        return null;
     }
 
     private void pickItem(final Player player, final ItemStack item) {
