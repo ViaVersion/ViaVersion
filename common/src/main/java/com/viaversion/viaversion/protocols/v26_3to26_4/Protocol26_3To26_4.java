@@ -221,6 +221,13 @@ public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket
             dispenseBehaviorsPacket.send(Protocol26_3To26_4.class);
         });
 
+        registerServerbound(ServerboundConfigurationPackets1_21_9.CUSTOM_PAYLOAD, wrapper -> {
+            final String channel = Key.namespaced(wrapper.passthrough(Types.STRING));
+            if (channel.equals("minecraft:mod_list")) {
+                wrapper.cancel(); // Sent by 26.4+ clients during configuration, older clients never did
+            }
+        });
+
         // Client intention now allows additional query params, but those are backwards compatible.
         // Strip down if needed to stay under the old 255 limit
         registerServerbound(State.HANDSHAKE, ServerboundHandshakePackets.CLIENT_INTENTION, wrapper -> {
