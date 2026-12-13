@@ -343,7 +343,11 @@ public class BukkitPickItemProvider extends PickItemProvider {
 
             if (version.equalTo(ProtocolVersion.v1_8)) {
                 final LegacyBlockToItem legacy = LegacyBlockToItem.getInstance();
-                return legacy != null ? (block, includeData) -> legacy.blockToItem(block) : (b, i) -> null;
+                if (legacy == null) {
+                    return (block, includeData) -> null;
+                }
+                // Spawners had no pick item
+                return (block, includeData) -> block.getType().name().equals("MOB_SPAWNER") ? null : legacy.blockToItem(block);
             } else if (PaperViaInjector.hasMethod(Material.class, "isItem")) {
                 return (block, includeData) -> {
                     Material type = block.getType();
