@@ -18,6 +18,7 @@
 package com.viaversion.viaversion.protocols.v1_14_4to1_15.rewriter;
 
 import com.viaversion.viaversion.api.protocol.remapper.PacketHandlers;
+import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.api.type.types.chunk.ChunkType1_14;
 import com.viaversion.viaversion.api.type.types.chunk.ChunkType1_15;
@@ -31,7 +32,7 @@ public final class WorldPacketRewriter1_15 {
             if (chunk.isFullChunk()) {
                 int[] biomeData = chunk.getBiomeData();
                 int[] newBiomeData = new int[1024];
-                if (biomeData != null) {
+                if (biomeData != null && connection.getProtocolInfo().protocolVersion().olderThan(ProtocolVersion.v26_4)) {
                     // Now in 4x4x4 areas - take the biome of each "middle"
                     for (int i = 0; i < 4; ++i) {
                         for (int j = 0; j < 4; ++j) {
@@ -45,6 +46,9 @@ public final class WorldPacketRewriter1_15 {
                     for (int i = 1; i < 64; ++i) {
                         System.arraycopy(newBiomeData, 0, newBiomeData, i * 16, 16);
                     }
+                } else if (biomeData != null) {
+                    // 26.4: pass through original layout, we can have a biome per column again
+                    System.arraycopy(biomeData, 0, newBiomeData, 0, chunk.getBiomeData().length);
                 }
 
                 chunk.setBiomeData(newBiomeData);
