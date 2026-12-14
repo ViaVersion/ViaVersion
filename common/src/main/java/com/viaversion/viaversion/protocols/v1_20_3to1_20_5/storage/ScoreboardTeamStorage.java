@@ -27,12 +27,13 @@ public final class ScoreboardTeamStorage {
 
     private final Map<String, Set<String>> teams = new HashMap<>();
 
-    public void createTeam(final String name) {
+    public boolean createTeam(final String name) {
         if (this.teams.containsKey(name)) {
-            return;
+            return false;
         }
 
         this.teams.put(name, new HashSet<>());
+        return true;
     }
 
     public void removeTeam(final String name) {

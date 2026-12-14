@@ -27,6 +27,7 @@ import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
 import com.viaversion.viaversion.api.protocol.packet.State;
 import com.viaversion.viaversion.api.protocol.packet.provider.PacketTypesProvider;
 import com.viaversion.viaversion.api.protocol.packet.provider.SimplePacketTypesProvider;
+import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.api.type.types.chunk.ChunkType1_20_2;
 import com.viaversion.viaversion.api.type.types.misc.ParticleType;
@@ -224,7 +225,8 @@ public final class Protocol1_20_3To1_20_5 extends AbstractProtocol<ClientboundPa
         });
 
         replaceClientbound(ClientboundPackets1_20_3.SET_PLAYER_TEAM, wrapper -> {
-            final ProtocolStorables1_20_5 storables = wrapper.user().storables(this);
+            final UserConnection connection = wrapper.user();
+            final ProtocolStorables1_20_5 storables = connection.storables(this);
             final ScoreboardTeamStorage storage = storables.scoreboardTeams();
 
             final String teamName = wrapper.passthrough(Types.STRING);
@@ -237,9 +239,11 @@ public final class Protocol1_20_3To1_20_5 extends AbstractProtocol<ClientboundPa
                 wrapper.passthrough(Types.VAR_INT); // Color
                 componentRewriter.passthroughAndProcess(wrapper); // Prefix
                 componentRewriter.passthroughAndProcess(wrapper); // Suffix
-                storage.createTeam(teamName);
-                final String[] players = wrapper.passthrough(Types.STRING_ARRAY);
-                storage.addPlayerToTeam(teamName, players);
+
+                if (storage.createTeam(teamName) || connection.getProtocolInfo().protocolVersion().newerThanOrEqualTo(ProtocolVersion.v1_18)) { // 1.18.0 and later versions allow adding player even if team already exists
+                    final String[] players = wrapper.passthrough(Types.STRING_ARRAY);
+                    storage.addPlayerToTeam(teamName, players);
+                }
             } else if (action == 1) {
                 storage.removeTeam(teamName);
             } else if (action == 3) {
