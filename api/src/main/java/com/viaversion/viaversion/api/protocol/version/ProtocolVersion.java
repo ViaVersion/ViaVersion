@@ -97,6 +97,7 @@ public class ProtocolVersion implements Comparable<ProtocolVersion> {
     public static final ProtocolVersion v26_2 = register(776, "26.2");
     public static final ProtocolVersion v26_3 = register(777, "26.3");
     public static final ProtocolVersion v26_4 = register(778, "26.4");
+    public static final ProtocolVersion v26_4_1 = register(779, "26.4.1");
     public static final ProtocolVersion unknown = new ProtocolVersion(VersionType.SPECIAL, -1, -1, "UNKNOWN", null);
 
     static {
