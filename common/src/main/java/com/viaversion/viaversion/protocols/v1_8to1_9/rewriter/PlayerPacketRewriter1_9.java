@@ -214,7 +214,7 @@ public class PlayerPacketRewriter1_9 {
                     EntityTracker1_9 tracker = wrapper.user().getEntityTracker(protocol);
                     tracker.addEntity(entityId, EntityTypes1_9.EntityType.PLAYER);
                     tracker.setClientEntityId(entityId);
-                    wrapper.user().get(MovementTracker.class).setDead(false);
+                    wrapper.user().get(MovementTracker.class).handleRespawn();
                 });
                 map(Types.UNSIGNED_BYTE); // 1 - Player Gamemode
                 map(Types.BYTE); // 2 - Player Dimension
@@ -316,7 +316,7 @@ public class PlayerPacketRewriter1_9 {
                 map(Types.STRING); // 3 - Level Type
 
                 handler(wrapper -> {
-                    wrapper.user().get(MovementTracker.class).setDead(false);
+                    wrapper.user().get(MovementTracker.class).handleRespawn();
 
                     CommandBlockProvider provider = Via.getManager().getProviders().get(CommandBlockProvider.class);
                     // Fake permissions to get Commandblocks working
@@ -421,6 +421,8 @@ public class PlayerPacketRewriter1_9 {
 
         // The 1.8 server has no teleport acknowledgement, so confirm the target ourselves.
         protocol.registerServerbound(ServerboundPackets1_9.ACCEPT_TELEPORTATION, null, wrapper -> {
+            wrapper.user().get(MovementTracker.class).acceptTeleport();
+
             final TeleportPositionStorage storage = wrapper.user().get(TeleportPositionStorage.class);
             final Vector3d position = storage.removePendingPosition(wrapper.read(Types.VAR_INT));
             if (position != null) {
@@ -500,13 +502,13 @@ public class PlayerPacketRewriter1_9 {
 
         final PacketHandler onGroundHandler = wrapper -> {
             final MovementTracker tracker = wrapper.user().get(MovementTracker.class);
+            tracker.handleOnGround(wrapper.get(Types.BOOLEAN, 0));
             if (!tracker.countMovement()) {
                 // 1.8 clients remove their own player after the 20 tick death animation and stop sending movement until respawning
                 wrapper.cancel();
                 return;
             }
             tracker.incrementIdlePacket();
-            tracker.setGround(wrapper.get(Types.BOOLEAN, 0));
             tracker.markMovementReceived();
         };
         final PacketHandler positionHandler = wrapper -> {
