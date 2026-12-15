@@ -66,6 +66,7 @@ import com.viaversion.viaversion.protocols.v26_3to26_4.rewriter.BlockPacketRewri
 import com.viaversion.viaversion.protocols.v26_3to26_4.rewriter.ComponentRewriter26_4;
 import com.viaversion.viaversion.protocols.v26_3to26_4.rewriter.EntityPacketRewriter26_4;
 import com.viaversion.viaversion.protocols.v26_3to26_4.rewriter.ParticleRewriter26_4;
+import com.viaversion.viaversion.protocols.v26_3to26_4.rewriter.RegistryDataRewriter26_4;
 import com.viaversion.viaversion.protocols.v26_3to26_4.storage.CompressionOptionsHandler;
 import com.viaversion.viaversion.protocols.v26_3to26_4.storage.ProtocolStorables26_4;
 import com.viaversion.viaversion.rewriter.ParticleRewriter;
@@ -100,7 +101,7 @@ public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket
     private final TagRewriter<ClientboundPacket26_3> tagRewriter = new TagRewriter<>(this);
     private final NBTComponentRewriter<ClientboundPacket26_3> componentRewriter = new ComponentRewriter26_4(this);
     private final RecipeDisplayRewriter<ClientboundPacket26_3> recipeRewriter = new RecipeDisplayRewriter26_3<>(this);
-    private final RegistryDataRewriter registryDataRewriter = new RegistryDataRewriter(this);
+    private final RegistryDataRewriter registryDataRewriter = new RegistryDataRewriter26_4(this);
     private final SoundRewriter<ClientboundPacket26_3> soundRewriter = new SoundRewriter<>(this);
 
     public Protocol26_3To26_4() {
