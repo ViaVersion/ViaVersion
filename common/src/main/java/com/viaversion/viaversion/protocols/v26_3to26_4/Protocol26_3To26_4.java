@@ -228,8 +228,8 @@ public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket
             }
         });
 
-        // Client intention now allows additional query params, but those are backwards compatible.
-        // Strip down if needed to stay under the old 255 limit
+        // Client intention now allows additional query params, including the originally entered address for things like SRV records
+        // Always strip them, as proxies like TCPShield reject them from older versions
         registerServerbound(State.HANDSHAKE, ServerboundHandshakePackets.CLIENT_INTENTION, wrapper -> {
             wrapper.passthrough(Types.VAR_INT); // Protocol version
             final String host = wrapper.read(Types.STRING);
@@ -410,7 +410,8 @@ public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket
     }
 
     private static String stripQueryParams(final String host) {
-        if (host.length() <= 255) {
+        // TCPShield adds important data over the full host, so only change it if it would go past the old 255 limit
+        if (host.length() <= 255 && host.contains("///")) {
             return host;
         }
 

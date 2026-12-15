@@ -239,6 +239,7 @@ no-delay-shield-blocking: false
 # (Requires "shield-blocking" to be enabled)
 show-shield-when-sword-in-hand: false
 # Enable player tick simulation, this fixes eating, drinking, nether portals.
+# Ignored for clients on 1.21.2+, where it instead uses its end_tick packet on a packet level.
 simulate-pt: true
 # Should we use nms player to simulate packets, (may fix anti-cheat issues)
 nms-player-ticking: true
