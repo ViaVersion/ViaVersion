@@ -21,6 +21,7 @@ import com.google.gson.JsonObject;
 import com.viaversion.viaversion.api.Via;
 import com.viaversion.viaversion.api.connection.ProtocolInfo;
 import com.viaversion.viaversion.api.connection.UserConnection;
+import com.viaversion.viaversion.api.platform.providers.ViaProviders;
 import com.viaversion.viaversion.api.protocol.AbstractProtocol;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
 import com.viaversion.viaversion.api.protocol.packet.State;
@@ -32,6 +33,7 @@ import com.viaversion.viaversion.protocols.base.ServerboundLoginPackets;
 import com.viaversion.viaversion.protocols.base.packet.BaseClientboundPacket;
 import com.viaversion.viaversion.protocols.base.packet.BasePacketTypesProvider;
 import com.viaversion.viaversion.protocols.base.packet.BaseServerboundPacket;
+import com.viaversion.viaversion.protocols.v26_3to26_4.provider.KeyExchangeVersionProvider;
 import com.viaversion.viaversion.util.ChatColorUtil;
 import com.viaversion.viaversion.util.ComponentUtil;
 import io.netty.channel.ChannelFuture;
@@ -45,7 +47,6 @@ public class ServerboundBaseProtocol1_7 extends AbstractProtocol<BaseClientbound
 
     @Override
     protected void registerPackets() {
-        // State tracking
         registerServerbound(ServerboundLoginPackets.LOGIN_ACKNOWLEDGED, wrapper -> {
             final ProtocolInfo info = wrapper.user().getProtocolInfo();
             if (info.getUuid() != null) {
@@ -53,7 +54,6 @@ public class ServerboundBaseProtocol1_7 extends AbstractProtocol<BaseClientbound
             }
         });
 
-        // Handle blocked version disconnect
         registerServerbound(ServerboundLoginPackets.HELLO, wrapper -> {
             final UserConnection user = wrapper.user();
             final ProtocolVersion protocol = user.getProtocolInfo().protocolVersion();
@@ -81,8 +81,31 @@ public class ServerboundBaseProtocol1_7 extends AbstractProtocol<BaseClientbound
                 if (Via.getConfig().logBlockedJoins()) {
                     Via.getPlatform().getLogger().log(Level.INFO, "Blocked join due to unsupported version from " + user.getChannel().remoteAddress() + " (" + protocol.getName() + ")");
                 }
+                return;
+            }
+
+            if (needsKeyExchangeVersion(user)) {
+                Via.getManager().getProviders().get(KeyExchangeVersionProvider.class).beforeKeyExchange(user, protocol.getOriginalVersion());
             }
         });
+    }
+
+    /**
+     * Returns whether both sides use the 26.4+ key exchange, but with different protocol versions.
+     *
+     * @return whether both sides use the 26.4+ key exchange, but with different protocol versions
+     */
+    private static boolean needsKeyExchangeVersion(final UserConnection user) {
+        final ProtocolVersion clientVersion = user.getProtocolInfo().protocolVersion();
+        final ProtocolVersion serverVersion = user.getProtocolInfo().serverProtocolVersion();
+        return !user.isClientSide()
+            && clientVersion.newerThanOrEqualTo(ProtocolVersion.v26_4)
+            && serverVersion.newerThanOrEqualTo(ProtocolVersion.v26_4);
+    }
+
+    @Override
+    public void register(final ViaProviders providers) {
+        providers.register(KeyExchangeVersionProvider.class, KeyExchangeVersionProvider.NOOP);
     }
 
     @Override
