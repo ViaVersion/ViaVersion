@@ -31,6 +31,7 @@ import com.viaversion.viaversion.api.protocol.packet.VersionedPacketTransformer;
 import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import com.viaversion.viaversion.exception.CancelException;
 import com.viaversion.viaversion.exception.InformativeException;
+import io.netty.channel.Channel;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -116,6 +117,11 @@ public class VersionedPacketTransformerImpl<C extends ClientboundPacketType, S e
     }
 
     private boolean transformAndSendPacket(PacketWrapper packet, boolean currentThread) throws InformativeException {
+        final Channel channel = packet.user().getChannel();
+        if (channel != null && !channel.isOpen()) {
+            return false;
+        }
+
         transformPacket(packet);
         if (packet.isCancelled()) {
             return false;

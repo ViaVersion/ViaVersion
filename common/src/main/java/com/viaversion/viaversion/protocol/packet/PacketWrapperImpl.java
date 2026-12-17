@@ -36,8 +36,10 @@ import com.viaversion.viaversion.exception.InformativeException;
 import com.viaversion.viaversion.util.ArrayUtil;
 import com.viaversion.viaversion.util.PipelineUtil;
 import io.netty.buffer.ByteBuf;
+import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;
 import java.io.IOException;
+import java.nio.channels.ClosedChannelException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -347,12 +349,16 @@ public class PacketWrapperImpl implements PacketWrapper {
         final UserConnection connection = user();
         if (currentThread) {
             sendNow(protocol, skipCurrentPipeline);
-        } else {
+        } else if (!isChannelClosed()) {
             connection.getChannel().eventLoop().execute(() -> sendNow(protocol, skipCurrentPipeline));
         }
     }
 
     private void sendNow(final Class<? extends Protocol> protocol, final boolean skipCurrentPipeline) throws InformativeException {
+        if (isChannelClosed()) {
+            return;
+        }
+
         try {
             final ByteBuf output = constructPacket(protocol, skipCurrentPipeline, Direction.CLIENTBOUND);
             user().sendRawPacket(output);
@@ -394,6 +400,9 @@ public class PacketWrapperImpl implements PacketWrapper {
     @Override
     public ChannelFuture sendFuture(Class<? extends Protocol> protocolClass) throws InformativeException {
         if (!isCancelled()) {
+            if (isChannelClosed()) {
+                return user().getChannel().newFailedFuture(new ClosedChannelException());
+            }
             final ByteBuf output;
             try {
                 output = constructPacket(protocolClass, true, Direction.CLIENTBOUND);
@@ -458,6 +467,11 @@ public class PacketWrapperImpl implements PacketWrapper {
 
     private ChannelFuture cancelledFuture() {
         return user().getChannel().newFailedFuture(new RuntimeException("Tried to send cancelled packet"));
+    }
+
+    private boolean isChannelClosed() {
+        final Channel channel = user().getChannel();
+        return channel != null && !channel.isOpen();
     }
 
     @Override
@@ -579,7 +593,7 @@ public class PacketWrapperImpl implements PacketWrapper {
     }
 
     private void sendToServer0(Class<? extends Protocol> protocol, boolean skipCurrentPipeline, boolean currentThread) throws InformativeException {
-        if (isCancelled()) {
+        if (isCancelled() || isChannelClosed()) {
             return;
         }
 
@@ -600,6 +614,10 @@ public class PacketWrapperImpl implements PacketWrapper {
         }
 
         connection.getChannel().eventLoop().execute(() -> {
+            if (isChannelClosed()) {
+                return;
+            }
+
             try {
                 final ByteBuf output = constructPacket(protocol, skipCurrentPipeline, Direction.SERVERBOUND);
                 connection.sendRawPacketToServer(output);
