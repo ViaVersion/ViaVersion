@@ -26,20 +26,31 @@ import com.viaversion.viaversion.bukkit.platform.PaperViaInjector;
 import com.viaversion.viaversion.bukkit.util.LegacyBlockToItem;
 import com.viaversion.viaversion.protocols.v1_21_2to1_21_4.provider.PickItemProvider;
 import java.lang.reflect.Method;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.block.Banner;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockState;
+import org.bukkit.block.data.type.TechnicalPiston;
+import org.bukkit.entity.Boat;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.ItemFrame;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemFactory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.inventory.meta.BannerMeta;
 import org.bukkit.inventory.meta.BlockStateMeta;
+import org.bukkit.material.Directional;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 public class BukkitPickItemProvider extends PickItemProvider {
     private static final BlockToItem BLOCK_TO_ITEM = BlockToItem.build();
@@ -48,6 +59,11 @@ public class BukkitPickItemProvider extends PickItemProvider {
 
     private static final boolean HAS_SPAWN_EGG_METHOD = PaperViaInjector.hasMethod(ItemFactory.class, Material.class, "getSpawnEgg", EntityType.class);
     private static final Method GET_SPAWN_EGG_ITEMSTACK_METHOD;
+    private static final boolean HAS_BOAT_TYPE = PaperViaInjector.hasMethod(Boat.class, "getBoatType");
+    private static final boolean HAS_WOOD_TYPE = PaperViaInjector.hasMethod(Boat.class, "getWoodType");
+    // Entity type names (old and new) to the item vanilla picks, then its pre-1.13 name
+    private static final Map<String, String[]> ENTITY_ITEMS = new HashMap<>();
+    private static final Map<String, String> CLONE_ITEMS = new HashMap<>();
 
     private static final double BLOCK_RANGE = 4.5 + 1;
     private static final double BLOCK_RANGE_SQUARED = BLOCK_RANGE * BLOCK_RANGE;
@@ -64,6 +80,51 @@ public class BukkitPickItemProvider extends PickItemProvider {
         } else {
             GET_SPAWN_EGG_ITEMSTACK_METHOD = null;
         }
+
+        ENTITY_ITEMS.put("PAINTING", new String[]{"PAINTING"});
+        ENTITY_ITEMS.put("ARMOR_STAND", new String[]{"ARMOR_STAND"});
+        ENTITY_ITEMS.put("ENDER_CRYSTAL", new String[]{"END_CRYSTAL"});
+        ENTITY_ITEMS.put("END_CRYSTAL", new String[]{"END_CRYSTAL"});
+        ENTITY_ITEMS.put("LEASH_HITCH", new String[]{"LEAD", "LEASH"});
+        ENTITY_ITEMS.put("LEASH_KNOT", new String[]{"LEAD"});
+        ENTITY_ITEMS.put("MINECART", new String[]{"MINECART"});
+        ENTITY_ITEMS.put("MINECART_MOB_SPAWNER", new String[]{"MINECART"});
+        ENTITY_ITEMS.put("SPAWNER_MINECART", new String[]{"MINECART"});
+        ENTITY_ITEMS.put("MINECART_CHEST", new String[]{"CHEST_MINECART", "STORAGE_MINECART"});
+        ENTITY_ITEMS.put("CHEST_MINECART", new String[]{"CHEST_MINECART"});
+        ENTITY_ITEMS.put("MINECART_FURNACE", new String[]{"FURNACE_MINECART", "POWERED_MINECART"});
+        ENTITY_ITEMS.put("FURNACE_MINECART", new String[]{"FURNACE_MINECART"});
+        ENTITY_ITEMS.put("MINECART_TNT", new String[]{"TNT_MINECART", "EXPLOSIVE_MINECART"});
+        ENTITY_ITEMS.put("TNT_MINECART", new String[]{"TNT_MINECART"});
+        ENTITY_ITEMS.put("MINECART_HOPPER", new String[]{"HOPPER_MINECART"});
+        ENTITY_ITEMS.put("HOPPER_MINECART", new String[]{"HOPPER_MINECART"});
+        ENTITY_ITEMS.put("MINECART_COMMAND", new String[]{"COMMAND_BLOCK_MINECART", "COMMAND_MINECART"});
+        ENTITY_ITEMS.put("COMMAND_BLOCK_MINECART", new String[]{"COMMAND_BLOCK_MINECART"});
+
+        CLONE_ITEMS.put("WHEAT", "WHEAT_SEEDS");
+        CLONE_ITEMS.put("CARROTS", "CARROT");
+        CLONE_ITEMS.put("POTATOES", "POTATO");
+        CLONE_ITEMS.put("BEETROOTS", "BEETROOT_SEEDS");
+        CLONE_ITEMS.put("COCOA", "COCOA_BEANS");
+        CLONE_ITEMS.put("PUMPKIN_STEM", "PUMPKIN_SEEDS");
+        CLONE_ITEMS.put("ATTACHED_PUMPKIN_STEM", "PUMPKIN_SEEDS");
+        CLONE_ITEMS.put("MELON_STEM", "MELON_SEEDS");
+        CLONE_ITEMS.put("ATTACHED_MELON_STEM", "MELON_SEEDS");
+        CLONE_ITEMS.put("REDSTONE_WIRE", "REDSTONE");
+        CLONE_ITEMS.put("TRIPWIRE", "STRING");
+        CLONE_ITEMS.put("WATER_CAULDRON", "CAULDRON");
+        CLONE_ITEMS.put("LAVA_CAULDRON", "CAULDRON");
+        CLONE_ITEMS.put("POWDER_SNOW_CAULDRON", "CAULDRON");
+        CLONE_ITEMS.put("POWDER_SNOW", "POWDER_SNOW_BUCKET");
+        CLONE_ITEMS.put("SWEET_BERRY_BUSH", "SWEET_BERRIES");
+        CLONE_ITEMS.put("CAVE_VINES", "GLOW_BERRIES");
+        CLONE_ITEMS.put("CAVE_VINES_PLANT", "GLOW_BERRIES");
+        CLONE_ITEMS.put("KELP_PLANT", "KELP");
+        CLONE_ITEMS.put("WEEPING_VINES_PLANT", "WEEPING_VINES");
+        CLONE_ITEMS.put("TWISTING_VINES_PLANT", "TWISTING_VINES");
+        CLONE_ITEMS.put("BAMBOO_SAPLING", "BAMBOO");
+        CLONE_ITEMS.put("TALL_SEAGRASS", "SEAGRASS");
+        CLONE_ITEMS.put("BIG_DRIPLEAF_STEM", "BIG_DRIPLEAF");
     }
 
     public BukkitPickItemProvider(final ViaVersionPlugin plugin) {
@@ -98,10 +159,6 @@ public class BukkitPickItemProvider extends PickItemProvider {
 
     @Override
     public void pickItemFromEntity(final UserConnection connection, final int entityId, final boolean includeData) {
-        if (!HAS_SPAWN_EGG_METHOD && GET_SPAWN_EGG_ITEMSTACK_METHOD == null) {
-            return;
-        }
-
         final UUID uuid = connection.getProtocolInfo().getUuid();
         final Player player = plugin.getServer().getPlayer(uuid);
         if (player == null) {
@@ -114,6 +171,23 @@ public class BukkitPickItemProvider extends PickItemProvider {
                 .findAny()
                 .orElse(null);
             if (entity == null) {
+                return;
+            }
+
+            if (entity instanceof final ItemFrame itemFrame) {
+                // The framed item, or the frame itself when empty
+                final ItemStack item = itemFrame.getItem();
+                pickItem(player, item.getType() != Material.AIR ? item : new ItemStack(Material.valueOf(entity.getType().name())));
+                return;
+            }
+
+            final Material entityItem = entityItem(entity);
+            if (entityItem != null) {
+                pickItem(player, new ItemStack(entityItem));
+                return;
+            }
+
+            if (!HAS_SPAWN_EGG_METHOD && GET_SPAWN_EGG_ITEMSTACK_METHOD == null) {
                 return;
             }
 
@@ -134,6 +208,46 @@ public class BukkitPickItemProvider extends PickItemProvider {
                 throw new RuntimeException(e);
             }
         }, player);
+    }
+
+    private static @Nullable Material entityItem(final Entity entity) {
+        final String type = entity.getType().name();
+        if (!(entity instanceof final Boat boat)) {
+            final String[] items = ENTITY_ITEMS.get(type);
+            return items != null ? material(items) : null;
+        }
+
+        // 1.21.2+ has an entity type per boat
+        final Material typeItem = type.equals("BOAT") ? null : material(type);
+        if (typeItem != null) {
+            return typeItem;
+        }
+
+        final String wood;
+        if (HAS_BOAT_TYPE) {
+            wood = boat.getBoatType().name();
+        } else if (HAS_WOOD_TYPE) {
+            final String species = boat.getWoodType().name();
+            wood = species.equals("GENERIC") ? "OAK" : species.equals("REDWOOD") ? "SPRUCE" : species;
+        } else {
+            wood = "OAK";
+        }
+
+        final boolean chest = type.equals("CHEST_BOAT");
+        if (wood.equals("BAMBOO")) {
+            return material(chest ? "BAMBOO_CHEST_RAFT" : "BAMBOO_RAFT");
+        }
+        return material(wood + (chest ? "_CHEST_BOAT" : "_BOAT"), wood.equals("OAK") ? "BOAT" : "BOAT_" + wood);
+    }
+
+    private static @Nullable Material material(final String... names) {
+        for (final String name : names) {
+            final Material material = Material.getMaterial(name);
+            if (material != null) {
+                return material;
+            }
+        }
+        return null;
     }
 
     private void pickItem(final Player player, final ItemStack item) {
@@ -207,32 +321,116 @@ public class BukkitPickItemProvider extends PickItemProvider {
         ItemStack apply(final Block block, final boolean includeData);
 
         static BlockToItem build() {
+            final ProtocolVersion version = Via.getAPI().getServerVersion().lowestSupportedProtocolVersion();
+            // Spawners had no pick item before 1.19.4
+            final boolean pickSpawner = version.newerThanOrEqualTo(ProtocolVersion.v1_19_4);
             if (PaperViaInjector.hasMethod("org.bukkit.block.data.BlockData", "getPlacementMaterial")) {
                 return (block, includeData) -> {
-                    final ItemStack item = new ItemStack(block.getBlockData().getPlacementMaterial(), 1);
-                    if (includeData && item.getItemMeta() instanceof final BlockStateMeta blockStateMeta) {
-                        blockStateMeta.setBlockState(block.getState());
-                        item.setItemMeta(blockStateMeta);
+                    final String cloneItem = cloneItem(block, pickSpawner);
+                    final Material type = cloneItem != null ? Material.getMaterial(cloneItem) : block.getBlockData().getPlacementMaterial();
+                    if (type == null) {
+                        return null;
+                    }
+
+                    final ItemStack item = new ItemStack(type, 1);
+                    addBannerPatterns(block, item);
+                    if (includeData) {
+                        addBlockState(block, item);
                     }
                     return item;
                 };
             }
 
-            final ProtocolVersion version = Via.getAPI().getServerVersion().lowestSupportedProtocolVersion();
             if (version.equalTo(ProtocolVersion.v1_8)) {
                 final LegacyBlockToItem legacy = LegacyBlockToItem.getInstance();
-                return legacy != null ? (block, includeData) -> legacy.blockToItem(block) : (b, i) -> null;
+                if (legacy == null) {
+                    return (block, includeData) -> null;
+                }
+                // Spawners had no pick item
+                return (block, includeData) -> block.getType().name().equals("MOB_SPAWNER") ? null : legacy.blockToItem(block);
             } else if (PaperViaInjector.hasMethod(Material.class, "isItem")) {
                 return (block, includeData) -> {
-                    if (!block.getType().isItem()) {
+                    Material type = block.getType();
+                    if (version.newerThanOrEqualTo(ProtocolVersion.v1_13)) {
+                        final String cloneItem = cloneItem(block, pickSpawner);
+                        if (cloneItem != null) {
+                            type = Material.getMaterial(cloneItem);
+                        } else if (!type.isItem()) {
+                            // Wall signs, torches, banners, heads and coral fans pick their standing item
+                            type = Material.getMaterial(type.name().replace("WALL_", ""));
+                        }
+                    } else {
+                        final String name = type.name();
+                        if (name.equals("SIGN_POST") || name.equals("WALL_SIGN")) {
+                            type = Material.getMaterial("SIGN");
+                        } else if (name.equals("STANDING_BANNER") || name.equals("WALL_BANNER")) {
+                            final ItemStack item = new ItemStack(Material.getMaterial("BANNER"), 1, ((Banner) block.getState()).getBaseColor().getDyeData());
+                            addBannerPatterns(block, item);
+                            return item;
+                        } else if (name.equals("MOB_SPAWNER")) {
+                            return null;
+                        }
+                    }
+                    if (type == null || !type.isItem()) {
                         return null;
                     }
-                    return version.newerThanOrEqualTo(ProtocolVersion.v1_13)
-                        ? new ItemStack(block.getType())
-                        : new ItemStack(block.getType(), 1, (short) 0, block.getData());
+                    if (version.olderThan(ProtocolVersion.v1_13)) {
+                        // The block data also holds facing, growth or power; use the damage the block drops with instead
+                        short damage = block.getData();
+                        if (type.getNewData(block.getData()) instanceof Directional) {
+                            damage = 0;
+                        } else {
+                            for (final ItemStack drop : block.getDrops()) {
+                                if (drop.getType() == type) {
+                                    damage = drop.getDurability();
+                                    break;
+                                }
+                            }
+                        }
+                        return new ItemStack(type, 1, damage);
+                    }
+
+                    final ItemStack item = new ItemStack(type);
+                    addBannerPatterns(block, item);
+                    if (includeData) {
+                        addBlockState(block, item);
+                    }
+                    return item;
                 };
             } else {
                 return (block, includeData) -> null;
+            }
+        }
+
+        // Vanilla's getCloneItemStack overrides, and items placing more than one block (Block#asItem); empty for no item
+        private static @Nullable String cloneItem(final Block block, final boolean pickSpawner) {
+            final String name = block.getType().name();
+            if (name.startsWith("POTTED_")) {
+                final String plant = name.substring("POTTED_".length());
+                return plant.endsWith("AZALEA_BUSH") ? plant.substring(0, plant.length() - "_BUSH".length()) : plant;
+            } else if (name.endsWith("CANDLE_CAKE")) {
+                return "CAKE";
+            } else if (name.equals("PISTON_HEAD")) {
+                return ((TechnicalPiston) block.getBlockData()).getType() == TechnicalPiston.Type.STICKY ? "STICKY_PISTON" : "PISTON";
+            } else if (name.equals("SPAWNER") && !pickSpawner) {
+                return "";
+            }
+            return CLONE_ITEMS.get(name);
+        }
+
+        private static void addBlockState(final Block block, final ItemStack item) {
+            final BlockState state = block.getState();
+            // Older clients copied the block entity data they had, which never included container contents
+            if (!(state instanceof InventoryHolder) && item.getItemMeta() instanceof final BlockStateMeta blockStateMeta) {
+                blockStateMeta.setBlockState(state);
+                item.setItemMeta(blockStateMeta);
+            }
+        }
+
+        private static void addBannerPatterns(final Block block, final ItemStack item) {
+            if (item.getItemMeta() instanceof final BannerMeta bannerMeta && block.getState() instanceof final Banner banner && banner.numberOfPatterns() != 0) {
+                bannerMeta.setPatterns(banner.getPatterns());
+                item.setItemMeta(bannerMeta);
             }
         }
     }
