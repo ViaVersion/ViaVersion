@@ -161,6 +161,13 @@ public final class Protocol1_20To1_20_2 extends AbstractProtocol<ClientboundPack
             wrapper.user().getProtocolInfo().setServerState(State.PLAY);
 
             configurationState.setBridgePhase(BridgePhase.CONFIGURATION);
+
+            // The server only sends its brand after the login, but newer clients expect to have one by then
+            final PacketWrapper brandPacket = PacketWrapper.create(ClientboundConfigurationPackets1_20_2.CUSTOM_PAYLOAD, wrapper.user());
+            brandPacket.write(Types.STRING, "minecraft:brand");
+            brandPacket.write(Types.STRING, "unknown");
+            brandPacket.send(Protocol1_20To1_20_2.class);
+
             configurationState.sendQueuedPackets(wrapper.user());
         });
 
