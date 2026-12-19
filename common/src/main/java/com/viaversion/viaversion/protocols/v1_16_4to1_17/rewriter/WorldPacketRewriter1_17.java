@@ -19,12 +19,14 @@ package com.viaversion.viaversion.protocols.v1_16_4to1_17.rewriter;
 
 import com.viaversion.viaversion.api.minecraft.BlockChangeRecord;
 import com.viaversion.viaversion.api.minecraft.BlockChangeRecord1_16_2;
+import com.viaversion.viaversion.api.minecraft.BlockPosition;
 import com.viaversion.viaversion.api.minecraft.chunks.Chunk;
 import com.viaversion.viaversion.api.minecraft.chunks.ChunkSection;
 import com.viaversion.viaversion.api.minecraft.chunks.DataPalette;
 import com.viaversion.viaversion.api.minecraft.chunks.PaletteType;
 import com.viaversion.viaversion.api.protocol.packet.ClientboundPacketType;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
+import com.viaversion.viaversion.api.protocol.remapper.PacketHandler;
 import com.viaversion.viaversion.api.protocol.remapper.PacketHandlers;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.api.type.types.chunk.ChunkType1_16_2;
@@ -32,6 +34,8 @@ import com.viaversion.viaversion.api.type.types.chunk.ChunkType1_17;
 import com.viaversion.viaversion.protocols.v1_16_1to1_16_2.packet.ClientboundPackets1_16_2;
 import com.viaversion.viaversion.protocols.v1_16_4to1_17.Protocol1_16_4To1_17;
 import com.viaversion.viaversion.protocols.v1_16_4to1_17.packet.ClientboundPackets1_17;
+import com.viaversion.viaversion.protocols.v1_16_4to1_17.storage.PartialChunkStorage;
+import com.viaversion.viaversion.protocols.v1_16_4to1_17.storage.ProtocolStorables1_17;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
@@ -101,15 +105,18 @@ public final class WorldPacketRewriter1_17 {
 
         protocol.registerClientbound(ClientboundPackets1_16_2.LEVEL_CHUNK, wrapper -> {
             Chunk chunk = wrapper.read(ChunkType1_16_2.TYPE);
+            PartialChunkStorage partialChunks = partialChunks(wrapper, protocol);
             if (!chunk.isFullChunk()) {
                 // All chunks are full chunk packets now (1.16 already stopped sending non-full chunks)
                 // Construct multi block change packets instead
                 // Height map updates are lost (unless we want to fully cache and resend entire chunks)
                 // Block entities are always empty for non-full chunks in Vanilla
-                writeMultiBlockChangePacket(wrapper, chunk);
+                writeMultiBlockChangePacket(wrapper, chunk, partialChunks);
                 wrapper.cancel();
                 return;
             }
+
+            partialChunks.removeChunk(chunk.getX(), chunk.getZ());
 
             // Normal full chunk writing
             wrapper.write(new ChunkType1_17(chunk.getSections().length), chunk);
@@ -120,35 +127,80 @@ public final class WorldPacketRewriter1_17 {
             // Rewrite block state ids
             protocol.getBlockRewriter().handleChunk(chunk);
         });
+        protocol.appendClientbound(ClientboundPackets1_16_2.FORGET_LEVEL_CHUNK, wrapper -> {
+            int chunkX = wrapper.passthrough(Types.INT);
+            int chunkZ = wrapper.passthrough(Types.INT);
+            partialChunks(wrapper, protocol).removeChunk(chunkX, chunkZ);
+        });
+        protocol.appendClientbound(ClientboundPackets1_16_2.LOGIN, wrapper -> partialChunks(wrapper, protocol).clear());
+        protocol.appendClientbound(ClientboundPackets1_16_2.RESPAWN, wrapper -> partialChunks(wrapper, protocol).clear());
+
+        PacketHandler blockUpdateHandler = wrapper -> {
+            BlockPosition position = wrapper.get(Types.BLOCK_POSITION1_14, 0);
+            int blockStateId = wrapper.get(Types.VAR_INT, 0);
+            partialChunks(wrapper, protocol).setBlock(position.x(), position.y(), position.z(), blockStateId);
+        };
+        protocol.appendClientbound(ClientboundPackets1_16_2.BLOCK_UPDATE, blockUpdateHandler);
+        protocol.appendClientbound(ClientboundPackets1_16_2.BLOCK_BREAK_ACK, blockUpdateHandler);
+        protocol.appendClientbound(ClientboundPackets1_16_2.SECTION_BLOCKS_UPDATE, wrapper -> {
+            long chunkPosition = wrapper.get(Types.LONG, 0);
+            int chunkX = (int) (chunkPosition >> 42);
+            int chunkY = (int) (chunkPosition << 44 >> 44);
+            int chunkZ = (int) (chunkPosition << 22 >> 42);
+            short[] states = partialChunks(wrapper, protocol).section(chunkX, chunkY, chunkZ);
+            if (states == null) {
+                return;
+            }
+
+            for (BlockChangeRecord record : wrapper.get(Types.VAR_LONG_BLOCK_CHANGE_ARRAY, 0)) {
+                states[ChunkSection.index(record.getSectionX(), record.getSectionY(), record.getSectionZ())] = (short) record.getBlockId();
+            }
+        });
     }
 
-    private static void writeMultiBlockChangePacket(PacketWrapper wrapper, Chunk chunk) {
+    private static PartialChunkStorage partialChunks(PacketWrapper wrapper, Protocol1_16_4To1_17 protocol) {
+        ProtocolStorables1_17 storables = wrapper.user().storables(protocol);
+        return storables.partialChunks();
+    }
+
+    private static void writeMultiBlockChangePacket(PacketWrapper wrapper, Chunk chunk, PartialChunkStorage partialChunks) {
         long chunkPosition = (chunk.getX() & 0x3FFFFFL) << 42;
         chunkPosition |= (chunk.getZ() & 0x3FFFFFL) << 20;
 
         ChunkSection[] sections = chunk.getSections();
+        short[][] sentSections = partialChunks.sections(chunk.getX(), chunk.getZ(), sections.length);
         for (int chunkY = 0; chunkY < sections.length; chunkY++) {
             ChunkSection section = sections[chunkY];
             if (section == null) continue;
 
+            // The whole section has to be sent the first time, after that only what changed
+            short[] sentStates = sentSections[chunkY];
+            boolean sendAll = sentStates == null;
+            if (sendAll) {
+                sentStates = sentSections[chunkY] = new short[ChunkSection.SIZE];
+            }
+
+            List<BlockChangeRecord> blockChangeRecords = new ArrayList<>();
+            DataPalette palette = section.palette(PaletteType.BLOCKS);
+            palette.replaceIds(Protocol1_16_4To1_17.MAPPINGS::getNewBlockStateId);
+            for (int index = 0; index < ChunkSection.SIZE; index++) {
+                int blockStateId = palette.idAt(index);
+                if (!sendAll && sentStates[index] == (short) blockStateId) {
+                    continue;
+                }
+
+                sentStates[index] = (short) blockStateId;
+                blockChangeRecords.add(new BlockChangeRecord1_16_2(ChunkSection.xFromIndex(index), ChunkSection.yFromIndex(index), ChunkSection.zFromIndex(index), blockStateId));
+            }
+
+            if (blockChangeRecords.isEmpty()) {
+                continue;
+            }
+
             PacketWrapper blockChangePacket = wrapper.create(ClientboundPackets1_17.SECTION_BLOCKS_UPDATE);
             blockChangePacket.write(Types.LONG, chunkPosition | (chunkY & 0xFFFFFL));
             blockChangePacket.write(Types.BOOLEAN, true); // Suppress light updates
-
-            //TODO this can be optimized
-            BlockChangeRecord[] blockChangeRecords = new BlockChangeRecord[4096];
-            DataPalette palette = section.palette(PaletteType.BLOCKS);
-            int j = 0;
-            for (int x = 0; x < 16; x++) {
-                for (int y = 0; y < 16; y++) {
-                    for (int z = 0; z < 16; z++) {
-                        int blockStateId = Protocol1_16_4To1_17.MAPPINGS.getNewBlockStateId(palette.idAt(x, y, z));
-                        blockChangeRecords[j++] = new BlockChangeRecord1_16_2(x, y, z, blockStateId);
-                    }
-                }
-            }
-
-            blockChangePacket.write(Types.VAR_LONG_BLOCK_CHANGE_ARRAY, blockChangeRecords);
+            blockChangePacket.write(Types.VAR_LONG_BLOCK_CHANGE_ARRAY, blockChangeRecords.toArray(new BlockChangeRecord[0]));
             blockChangePacket.send(Protocol1_16_4To1_17.class);
         }
     }

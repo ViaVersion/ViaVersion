@@ -29,6 +29,7 @@ import com.viaversion.viaversion.api.protocol.remapper.PacketHandlers;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.api.type.types.misc.ParticleType;
 import com.viaversion.viaversion.api.type.types.version.Types1_17;
+import com.viaversion.viaversion.connection.ProtocolStorablesBase;
 import com.viaversion.viaversion.protocols.v1_16_1to1_16_2.packet.ClientboundPackets1_16_2;
 import com.viaversion.viaversion.protocols.v1_16_1to1_16_2.packet.ServerboundPackets1_16_2;
 import com.viaversion.viaversion.protocols.v1_16_4to1_17.packet.ClientboundPackets1_17;
@@ -38,6 +39,8 @@ import com.viaversion.viaversion.protocols.v1_16_4to1_17.rewriter.EntityPacketRe
 import com.viaversion.viaversion.protocols.v1_16_4to1_17.rewriter.ItemPacketRewriter1_17;
 import com.viaversion.viaversion.protocols.v1_16_4to1_17.rewriter.WorldPacketRewriter1_17;
 import com.viaversion.viaversion.protocols.v1_16_4to1_17.storage.EntityTracker1_17;
+import com.viaversion.viaversion.protocols.v1_16_4to1_17.storage.PartialChunkStorage;
+import com.viaversion.viaversion.protocols.v1_16_4to1_17.storage.ProtocolStorables1_17;
 import com.viaversion.viaversion.rewriter.BlockRewriter;
 import com.viaversion.viaversion.rewriter.ParticleRewriter;
 import com.viaversion.viaversion.rewriter.TagRewriter;
@@ -140,7 +143,27 @@ public final class Protocol1_16_4To1_17 extends AbstractProtocol<ClientboundPack
                 map(Types.FLOAT); // Y
                 map(Types.FLOAT); // Z
                 map(Types.FLOAT); // Strength
-                handler(wrapper -> wrapper.write(Types.VAR_INT, wrapper.read(Types.INT))); // Collection length is now a var int
+                handler(wrapper -> {
+                    int blocks = wrapper.read(Types.INT);
+                    wrapper.write(Types.VAR_INT, blocks); // Collection length is now a var int
+
+                    // The client removes these blocks on its own
+                    ProtocolStorables1_17 storables = wrapper.user().storables(Protocol1_16_4To1_17.this);
+                    PartialChunkStorage partialChunks = storables.partialChunks();
+                    if (partialChunks.isEmpty()) {
+                        return;
+                    }
+
+                    int x = (int) Math.floor(wrapper.get(Types.FLOAT, 0));
+                    int y = (int) Math.floor(wrapper.get(Types.FLOAT, 1));
+                    int z = (int) Math.floor(wrapper.get(Types.FLOAT, 2));
+                    for (int i = 0; i < blocks; i++) {
+                        int blockX = x + wrapper.passthrough(Types.BYTE);
+                        int blockY = y + wrapper.passthrough(Types.BYTE);
+                        int blockZ = z + wrapper.passthrough(Types.BYTE);
+                        partialChunks.setBlock(blockX, blockY, blockZ, 0);
+                    }
+                });
             }
         });
 
@@ -186,6 +209,11 @@ public final class Protocol1_16_4To1_17 extends AbstractProtocol<ClientboundPack
     @Override
     public void init(UserConnection user) {
         addEntityTracker(user, new EntityTracker1_17(user));
+    }
+
+    @Override
+    public ProtocolStorablesBase createStorables() {
+        return new ProtocolStorables1_17();
     }
 
     @Override
