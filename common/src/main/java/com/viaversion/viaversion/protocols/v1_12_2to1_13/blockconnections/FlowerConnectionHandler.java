@@ -21,42 +21,42 @@ import com.viaversion.viaversion.api.Via;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.BlockFace;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
+import com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections.providers.UserBlockData;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
-import java.util.HashSet;
-import java.util.Set;
 
 
 public class FlowerConnectionHandler implements ConnectionHandler {
+    private static final String[] BASE_FLOWERS = {
+        "minecraft:rose_bush",
+        "minecraft:sunflower",
+        "minecraft:peony",
+        "minecraft:tall_grass",
+        "minecraft:large_fern",
+        "minecraft:lilac"
+    };
     private static final Int2IntMap FLOWERS = new Int2IntOpenHashMap();
 
-    static ConnectionData.ConnectorInitAction init() {
-        final Set<String> baseFlower = new HashSet<>();
-        baseFlower.add("minecraft:rose_bush");
-        baseFlower.add("minecraft:sunflower");
-        baseFlower.add("minecraft:peony");
-        baseFlower.add("minecraft:tall_grass");
-        baseFlower.add("minecraft:large_fern");
-        baseFlower.add("minecraft:lilac");
-
+    static void init() {
         final FlowerConnectionHandler handler = new FlowerConnectionHandler();
-        return blockData -> {
-            if (baseFlower.contains(blockData.getMinecraftKey())) {
-                ConnectionData.connectionHandlerMap.put(blockData.getSavedBlockStateId(), handler);
-                if (blockData.getValue("half").equals("lower")) {
-                    blockData.set("half", "upper");
-                    FLOWERS.put(blockData.getSavedBlockStateId(), blockData.getBlockStateId());
-                }
+        final ConnectionData.ConnectorInitAction action = blockData -> {
+            ConnectionData.registerConnectionHandler(blockData.getSavedBlockStateId(), handler);
+            if (blockData.getValue("half").equals("lower")) {
+                blockData.set("half", "upper");
+                FLOWERS.put(blockData.getSavedBlockStateId(), blockData.getBlockStateId());
             }
         };
+        for (String key : BASE_FLOWERS) {
+            ConnectionData.registerInitAction(key, action);
+        }
     }
 
     @Override
-    public int connect(UserConnection user, BlockPosition position, int blockState) {
-        int blockBelowId = getBlockData(user, position.getRelative(BlockFace.BOTTOM));
+    public int connect(UserConnection user, UserBlockData blockData, BlockPosition position, int blockState) {
+        int blockBelowId = getBlockData(user, blockData, position.getRelative(BlockFace.BOTTOM));
         int connectBelow = FLOWERS.get(blockBelowId);
         if (connectBelow != 0) {
-            int blockAboveId = getBlockData(user, position.getRelative(BlockFace.TOP));
+            int blockAboveId = getBlockData(user, blockData, position.getRelative(BlockFace.TOP));
             if (Via.getConfig().isStemWhenBlockAbove()) {
                 if (blockAboveId == 0) {
                     return connectBelow;

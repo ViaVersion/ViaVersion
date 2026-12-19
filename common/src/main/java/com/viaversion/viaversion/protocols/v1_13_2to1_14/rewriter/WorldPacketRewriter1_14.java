@@ -38,6 +38,7 @@ import com.viaversion.viaversion.protocols.v1_13_2to1_14.Protocol1_13_2To1_14;
 import com.viaversion.viaversion.protocols.v1_13_2to1_14.packet.ClientboundPackets1_14;
 import com.viaversion.viaversion.protocols.v1_13_2to1_14.storage.EntityTracker1_14;
 import com.viaversion.viaversion.util.CompactArrayUtil;
+import it.unimi.dsi.fastutil.ints.IntSet;
 import java.util.Arrays;
 
 public class WorldPacketRewriter1_14 {
@@ -127,6 +128,9 @@ public class WorldPacketRewriter1_14 {
             int[] motionBlocking = new int[16 * 16];
             int[] worldSurface = new int[16 * 16];
 
+            boolean nonFullBlockLightFix = Via.getConfig().isNonFullBlockLightFix();
+            IntSet nonFullBlocks = protocol.getMappingData().getNonFullBlocks();
+
             for (int s = 0; s < chunk.getSections().length; s++) {
                 ChunkSection section = chunk.getSections()[s];
                 if (section == null) continue;
@@ -162,7 +166,7 @@ public class WorldPacketRewriter1_14 {
                     }
 
                     // Manually update light for non-full blocks (block light must not be sent)
-                    if (Via.getConfig().isNonFullBlockLightFix() && protocol.getMappingData().getNonFullBlocks().contains(id)) {
+                    if (nonFullBlockLightFix && nonFullBlocks.contains(id)) {
                         int x = ChunkSection.xFromIndex(idx);
                         int z = ChunkSection.zFromIndex(idx);
                         setNonFullLight(chunk, section, s, x, y, z);

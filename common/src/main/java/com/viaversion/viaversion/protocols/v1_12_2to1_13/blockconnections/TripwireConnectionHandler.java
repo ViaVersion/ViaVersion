@@ -20,6 +20,7 @@ package com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.BlockFace;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
+import com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections.providers.UserBlockData;
 import it.unimi.dsi.fastutil.ints.Int2ObjectArrayMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -31,25 +32,23 @@ public class TripwireConnectionHandler implements ConnectionHandler {
     private static final Int2ObjectMap<BlockFace> TRIPWIRE_HOOKS = new Int2ObjectArrayMap<>();
     private static final int[] CONNECTED_BLOCKS = new int[128];
 
-    static ConnectionData.ConnectorInitAction init() {
+    static void init() {
         Arrays.fill(CONNECTED_BLOCKS, -1);
         final TripwireConnectionHandler connectionHandler = new TripwireConnectionHandler();
-        return blockData -> {
-            if (blockData.getMinecraftKey().equals("minecraft:tripwire_hook")) {
-                TRIPWIRE_HOOKS.put(blockData.getSavedBlockStateId(), BlockFace.valueOf(blockData.getValue("facing").toUpperCase(Locale.ROOT)));
-            } else if (blockData.getMinecraftKey().equals("minecraft:tripwire")) {
-                TripwireData tripwireData = new TripwireData(
-                    blockData.getValue("attached").equals("true"),
-                    blockData.getValue("disarmed").equals("true"),
-                    blockData.getValue("powered").equals("true")
-                );
+        ConnectionData.registerInitAction("minecraft:tripwire_hook", blockData ->
+            TRIPWIRE_HOOKS.put(blockData.getSavedBlockStateId(), BlockFace.valueOf(blockData.getValue("facing").toUpperCase(Locale.ROOT))));
+        ConnectionData.registerInitAction("minecraft:tripwire", blockData -> {
+            TripwireData tripwireData = new TripwireData(
+                blockData.getValue("attached").equals("true"),
+                blockData.getValue("disarmed").equals("true"),
+                blockData.getValue("powered").equals("true")
+            );
 
-                TRIPWIRE_DATA_MAP.put(blockData.getSavedBlockStateId(), tripwireData);
-                CONNECTED_BLOCKS[getStates(blockData)] = blockData.getSavedBlockStateId();
+            TRIPWIRE_DATA_MAP.put(blockData.getSavedBlockStateId(), tripwireData);
+            CONNECTED_BLOCKS[getStates(blockData)] = blockData.getSavedBlockStateId();
 
-                ConnectionData.connectionHandlerMap.put(blockData.getSavedBlockStateId(), connectionHandler);
-            }
-        };
+            ConnectionData.registerConnectionHandler(blockData.getSavedBlockStateId(), connectionHandler);
+        });
     }
 
     private static byte getStates(WrappedBlockData blockData) {
@@ -65,7 +64,7 @@ public class TripwireConnectionHandler implements ConnectionHandler {
     }
 
     @Override
-    public int connect(UserConnection user, BlockPosition position, int blockState) {
+    public int connect(UserConnection user, UserBlockData blockData, BlockPosition position, int blockState) {
         TripwireData tripwireData = TRIPWIRE_DATA_MAP.get(blockState);
         if (tripwireData == null) return blockState;
         byte b = 0;
@@ -73,10 +72,10 @@ public class TripwireConnectionHandler implements ConnectionHandler {
         if (tripwireData.disarmed()) b |= 2;
         if (tripwireData.powered()) b |= 4;
 
-        int east = getBlockData(user, position.getRelative(BlockFace.EAST));
-        int north = getBlockData(user, position.getRelative(BlockFace.NORTH));
-        int south = getBlockData(user, position.getRelative(BlockFace.SOUTH));
-        int west = getBlockData(user, position.getRelative(BlockFace.WEST));
+        int east = getBlockData(user, blockData, position.getRelative(BlockFace.EAST));
+        int north = getBlockData(user, blockData, position.getRelative(BlockFace.NORTH));
+        int south = getBlockData(user, blockData, position.getRelative(BlockFace.SOUTH));
+        int west = getBlockData(user, blockData, position.getRelative(BlockFace.WEST));
 
         if (TRIPWIRE_DATA_MAP.containsKey(east) || TRIPWIRE_HOOKS.get(east) == BlockFace.WEST) {
             b |= 8;

@@ -24,22 +24,31 @@ import com.viaversion.viaversion.api.minecraft.BlockPosition;
 import com.viaversion.viaversion.protocols.v1_12_2to1_13.Protocol1_12_2To1_13;
 import com.viaversion.viaversion.protocols.v1_12_2to1_13.provider.BlockEntityProvider;
 import com.viaversion.viaversion.protocols.v1_12_2to1_13.storage.BlockStorage;
+import com.viaversion.viaversion.protocols.v1_12_2to1_13.storage.ProtocolStorables1_13;
 
 public class SkullHandler implements BlockEntityProvider.BlockEntityHandler {
     private static final int SKULL_WALL_START = 5447;
     private static final int SKULL_END = 5566;
 
+    private final Protocol1_12_2To1_13 protocol;
+
+    public SkullHandler(final Protocol1_12_2To1_13 protocol) {
+        this.protocol = protocol;
+    }
+
     @Override
     public int transform(UserConnection user, CompoundTag tag) {
-        BlockStorage storage = user.get(BlockStorage.class);
+        ProtocolStorables1_13 storables = user.storables(protocol);
+        BlockStorage storage = storables.blockStorage();
         BlockPosition position = new BlockPosition(tag.getNumberTag("x").asInt(), tag.getNumberTag("y").asShort(), tag.getNumberTag("z").asInt());
 
-        if (!storage.contains(position)) {
+        BlockStorage.ReplacementData replacementData = storage.get(position);
+        if (replacementData == null) {
             Protocol1_12_2To1_13.LOGGER.warning("Received an head update packet, but there is no head! O_o " + tag);
             return -1;
         }
 
-        int id = storage.get(position).getOriginal();
+        int id = replacementData.getOriginal();
         if (id >= SKULL_WALL_START && id <= SKULL_END) {
             NumberTag rot = tag.getNumberTag("Rot");
             if (rot != null) {

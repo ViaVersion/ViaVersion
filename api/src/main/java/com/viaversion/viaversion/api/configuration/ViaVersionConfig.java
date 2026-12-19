@@ -356,13 +356,6 @@ public interface ViaVersionConfig extends Config {
     String getBlockConnectionMethod();
 
     /**
-     * When activated, only the most important blocks are saved in the BlockStorage.
-     *
-     * @return true if enabled
-     */
-    boolean isReduceBlockStorageMemory();
-
-    /**
      * When activated with serverside-blockconnections, flower parts with blocks above will be sent as stems.
      * Useful for lobbyservers where users can't build and those stems are used decoratively.
      *

@@ -20,6 +20,7 @@ package com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.BlockFace;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
+import com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections.providers.UserBlockData;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
@@ -32,7 +33,7 @@ public class DoorConnectionHandler implements ConnectionHandler {
     private static final Int2ObjectMap<DoorData> DOOR_DATA_MAP = new Int2ObjectOpenHashMap<>();
     private static final Int2IntMap CONNECTED_STATES = new Int2IntOpenHashMap();
 
-    static ConnectionData.ConnectorInitAction init() {
+    static void init() {
         final List<String> baseDoors = Arrays.asList(
             "minecraft:oak_door",
             "minecraft:birch_door",
@@ -44,7 +45,7 @@ public class DoorConnectionHandler implements ConnectionHandler {
         );
 
         final DoorConnectionHandler connectionHandler = new DoorConnectionHandler();
-        return blockData -> {
+        final ConnectionData.ConnectorInitAction action = blockData -> {
             int type = baseDoors.indexOf(blockData.getMinecraftKey());
             if (type == -1) return;
 
@@ -63,8 +64,11 @@ public class DoorConnectionHandler implements ConnectionHandler {
 
             CONNECTED_STATES.put(getStates(doorData), id);
 
-            ConnectionData.connectionHandlerMap.put(id, connectionHandler);
+            ConnectionData.registerConnectionHandler(id, connectionHandler);
         };
+        for (String key : baseDoors) {
+            ConnectionData.registerInitAction(key, action);
+        }
     }
 
     private static short getStates(DoorData doorData) {
@@ -79,13 +83,13 @@ public class DoorConnectionHandler implements ConnectionHandler {
     }
 
     @Override
-    public int connect(UserConnection user, BlockPosition position, int blockState) {
+    public int connect(UserConnection user, UserBlockData blockData, BlockPosition position, int blockState) {
         DoorData doorData = DOOR_DATA_MAP.get(blockState);
         if (doorData == null) return blockState;
         short s = 0;
         s |= (doorData.type() & 0x7) << 6;
         if (doorData.lower()) {
-            DoorData upperHalf = DOOR_DATA_MAP.get(getBlockData(user, position.getRelative(BlockFace.TOP)));
+            DoorData upperHalf = DOOR_DATA_MAP.get(getBlockData(user, blockData, position.getRelative(BlockFace.TOP)));
             if (upperHalf == null) return blockState;
             s |= 1;
             if (doorData.open()) s |= 2;
@@ -93,7 +97,7 @@ public class DoorConnectionHandler implements ConnectionHandler {
             if (upperHalf.rightHinge()) s |= 8;
             s |= doorData.facing().ordinal() << 4;
         } else {
-            DoorData lowerHalf = DOOR_DATA_MAP.get(getBlockData(user, position.getRelative(BlockFace.BOTTOM)));
+            DoorData lowerHalf = DOOR_DATA_MAP.get(getBlockData(user, blockData, position.getRelative(BlockFace.BOTTOM)));
             if (lowerHalf == null) return blockState;
             if (lowerHalf.open()) s |= 2;
             if (doorData.powered()) s |= 4;

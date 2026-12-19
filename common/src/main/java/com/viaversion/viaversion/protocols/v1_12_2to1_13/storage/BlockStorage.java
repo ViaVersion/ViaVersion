@@ -20,69 +20,42 @@ package com.viaversion.viaversion.protocols.v1_12_2to1_13.storage;
 import com.viaversion.viaversion.api.connection.StorableObject;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
 import com.viaversion.viaversion.api.minecraft.ChunkPosition;
-import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
-import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.HashMap;
 import java.util.Map;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 public class BlockStorage implements StorableObject {
-    private static final IntSet WHITELIST = new IntOpenHashSet(46);
     private final Long2ObjectMap<Map<BlockPosition, ReplacementData>> blocks = new Long2ObjectOpenHashMap<>();
-
-    static {
-        // Flower pots
-        WHITELIST.add(5266);
-
-        // Add those red beds
-        for (int i = 0; i < 16; i++) {
-            WHITELIST.add(972 + i);
-        }
-
-        // Add the white banners
-        for (int i = 0; i < 20; i++) {
-            WHITELIST.add(6854 + i);
-        }
-
-        // Add the white wall banners
-        for (int i = 0; i < 4; i++) {
-            WHITELIST.add(7110 + i);
-        }
-
-        // Skeleton skulls
-        for (int i = 0; i < 5; i++) {
-            WHITELIST.add(5447 + i);
-        }
-    }
 
     public void store(BlockPosition position, int block) {
         store(position, block, -1);
     }
 
     public void store(BlockPosition position, int block, int replacementId) {
-        if (!WHITELIST.contains(block))
+        if (!isWelcome(block)) {
             return;
+        }
 
         final long chunkKey = ChunkPosition.chunkKeyForBlock(position.x(), position.z());
         blocks.computeIfAbsent(chunkKey, key -> new HashMap<>()).put(position, new ReplacementData(block, replacementId));
     }
 
-    public boolean isWelcome(int block) {
-        return WHITELIST.contains(block);
+    public static boolean isWelcome(int block) {
+        return block == 5266 // Flower pot
+            || (block >= 972 && block <= 987) // Beds
+            || (block >= 6854 && block <= 6873) // White banners
+            || (block >= 7110 && block <= 7113) // White wall banners
+            || (block >= 5447 && block <= 5451); // Skeleton skulls
     }
 
-    public boolean contains(BlockPosition position) {
-        final Map<BlockPosition, ReplacementData> chunkBlocks = blocks.get(ChunkPosition.chunkKeyForBlock(position.x(), position.z()));
-        return chunkBlocks != null && chunkBlocks.containsKey(position);
-    }
-
-    public ReplacementData get(BlockPosition position) {
+    public @Nullable ReplacementData get(BlockPosition position) {
         final Map<BlockPosition, ReplacementData> chunkBlocks = blocks.get(ChunkPosition.chunkKeyForBlock(position.x(), position.z()));
         return chunkBlocks != null ? chunkBlocks.get(position) : null;
     }
 
-    public ReplacementData remove(BlockPosition position) {
+    public @Nullable ReplacementData remove(BlockPosition position) {
         final long chunkKey = ChunkPosition.chunkKeyForBlock(position.x(), position.z());
         final Map<BlockPosition, ReplacementData> chunkBlocks = blocks.get(chunkKey);
         if (chunkBlocks == null) {
@@ -94,6 +67,20 @@ public class BlockStorage implements StorableObject {
             blocks.remove(chunkKey);
         }
         return removed;
+    }
+
+    public void removeSection(int chunkX, int chunkSectionY, int chunkZ) {
+        final long chunkKey = ChunkPosition.chunkKey(chunkX, chunkZ);
+        final Map<BlockPosition, ReplacementData> chunkBlocks = blocks.get(chunkKey);
+        if (chunkBlocks == null) {
+            return;
+        }
+
+        final int minY = chunkSectionY << 4;
+        chunkBlocks.keySet().removeIf(position -> position.y() >= minY && position.y() < minY + 16);
+        if (chunkBlocks.isEmpty()) {
+            blocks.remove(chunkKey);
+        }
     }
 
     public void removeChunk(int chunkX, int chunkZ) {

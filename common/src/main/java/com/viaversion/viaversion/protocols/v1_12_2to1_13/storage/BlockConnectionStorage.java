@@ -20,62 +20,104 @@ package com.viaversion.viaversion.protocols.v1_12_2to1_13.storage;
 import com.google.common.collect.EvictingQueue;
 import com.viaversion.viaversion.api.connection.StorableObject;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
+import com.viaversion.viaversion.api.minecraft.chunks.ChunkSection;
+import com.viaversion.viaversion.api.minecraft.chunks.DataPalette;
+import com.viaversion.viaversion.api.minecraft.chunks.DataPaletteImpl;
+import com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections.ConnectionData;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import java.util.Queue;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 public class BlockConnectionStorage implements StorableObject {
-    private final Long2ObjectMap<SectionData> blockStorage = new Long2ObjectOpenHashMap<>();
+    private final Long2ObjectMap<DataPalette> blockStorage = new Long2ObjectOpenHashMap<>();
     @SuppressWarnings("UnstableApiUsage")
     private final Queue<BlockPosition> modified = EvictingQueue.create(5);
 
     // Cache to retrieve section quicker
     private long lastIndex = -1;
-    private SectionData lastSection;
+    private DataPalette lastSection;
 
     public static void init() {
     }
 
     public void store(int x, int y, int z, int blockState) {
         long index = getChunkSectionIndex(x, y, z);
-        SectionData section = getSection(index);
+        DataPalette section = getSection(index);
         if (section == null) {
             if (blockState == 0) {
                 // No need to store empty sections
                 return;
             }
 
-            blockStorage.put(index, section = new SectionData());
+            section = new DataPaletteImpl(ChunkSection.SIZE);
+            section.addId(0);
+            blockStorage.put(index, section);
             lastSection = section;
             lastIndex = index;
         }
 
-        section.setBlockAt(x, y, z, blockState);
+        section.setIdAt(encodeBlockPos(x, y, z), blockState);
+    }
+
+    /**
+     * Stores a whole section, replacing previous data. The palette is kept as-is,
+     * so any further modification of it will be reflected in this storage.
+     *
+     * @param chunkX        chunk x
+     * @param chunkSectionY chunk section y
+     * @param chunkZ        chunk z
+     * @param blocks        blocks of the section
+     */
+    public void storeSection(int chunkX, int chunkSectionY, int chunkZ, DataPalette blocks) {
+        long index = getChunkSectionIndex(chunkX << 4, chunkSectionY << 4, chunkZ << 4);
+        blockStorage.put(index, blocks);
+        if (lastIndex == index) {
+            lastSection = blocks;
+        }
+    }
+
+    /**
+     * Returns whether the section might contain blocks with a connection handler.
+     *
+     * @param chunkX        chunk x
+     * @param chunkSectionY chunk section y
+     * @param chunkZ        chunk z
+     * @return false if the section is known to hold no such blocks
+     */
+    public boolean hasConnectableBlocks(int chunkX, int chunkSectionY, int chunkZ) {
+        DataPalette section = getSection(getChunkSectionIndex(chunkX << 4, chunkSectionY << 4, chunkZ << 4));
+        if (section == null) {
+            return false;
+        }
+
+        // Palette entries might no longer be in use, but are never removed
+        for (int i = 0; i < section.size(); i++) {
+            if (ConnectionData.connects(section.idByIndex(i))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public int get(int x, int y, int z) {
         long pair = getChunkSectionIndex(x, y, z);
-        SectionData section = getSection(pair);
+        DataPalette section = getSection(pair);
         if (section == null) {
             return 0;
         }
 
-        return section.blockAt(x, y, z);
+        return section.idAt(encodeBlockPos(x, y, z));
     }
 
     public void remove(int x, int y, int z) {
         long index = getChunkSectionIndex(x, y, z);
-        SectionData section = getSection(index);
+        DataPalette section = getSection(index);
         if (section == null) {
             return;
         }
 
-        section.setBlockAt(x, y, z, 0);
-
-        if (section.nonEmptyBlocks() == 0) {
-            removeSection(index);
-        }
+        section.setIdAt(encodeBlockPos(x, y, z), 0);
     }
 
     public void markModified(BlockPosition pos) {
@@ -111,7 +153,7 @@ public class BlockConnectionStorage implements StorableObject {
         removeSection(getChunkSectionIndex(x << 4, y << 4, z << 4));
     }
 
-    private @Nullable SectionData getSection(long index) {
+    private @Nullable DataPalette getSection(long index) {
         if (lastIndex == index) {
             return lastSection;
         }
@@ -131,34 +173,7 @@ public class BlockConnectionStorage implements StorableObject {
         return (((x >> 4) & 0x3FFFFFFL) << 38) | (((y >> 4) & 0xFFFL) << 26) | ((z >> 4) & 0x3FFFFFFL);
     }
 
-    private static final class SectionData {
-        private final short[] blockStates = new short[4096];
-        private short nonEmptyBlocks;
-
-        public int blockAt(int x, int y, int z) {
-            return blockStates[encodeBlockPos(x, y, z)];
-        }
-
-        public void setBlockAt(int x, int y, int z, int blockState) {
-            int index = encodeBlockPos(x, y, z);
-            if (blockState == blockStates[index]) {
-                return;
-            }
-
-            blockStates[index] = (short) blockState;
-            if (blockState == 0) {
-                nonEmptyBlocks--;
-            } else {
-                nonEmptyBlocks++;
-            }
-        }
-
-        public short nonEmptyBlocks() {
-            return nonEmptyBlocks;
-        }
-
-        private static int encodeBlockPos(int x, int y, int z) {
-            return ((y & 0xF) << 8) | ((x & 0xF) << 4) | (z & 0xF);
-        }
+    private static int encodeBlockPos(int x, int y, int z) {
+        return ChunkSection.index(x & 0xF, y & 0xF, z & 0xF);
     }
 }

@@ -18,49 +18,40 @@
 package com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections;
 
 import com.viaversion.viaversion.api.connection.UserConnection;
-import com.viaversion.viaversion.api.minecraft.BlockFace;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
-import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
-import it.unimi.dsi.fastutil.ints.IntSet;
-import it.unimi.dsi.fastutil.objects.Object2IntMap;
-import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
-import java.util.HashSet;
-import java.util.Set;
+import com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections.providers.UserBlockData;
 
 public class SnowyGrassConnectionHandler implements ConnectionHandler {
-    private static final Object2IntMap<GrassBlock> GRASS_BLOCKS = new Object2IntOpenHashMap<>();
-    private static final IntSet SNOWY_GRASS_BLOCKS = new IntOpenHashSet();
+    // Snow itself never changes, but only blocks with a handler or connection profile are definitely stored
+    private static final ConnectionHandler SNOW_HANDLER = (user, blockData, position, blockState) -> blockState;
+    private final int snowyState;
+    private final int bareState;
 
-    static ConnectionData.ConnectorInitAction init() {
-        final Set<String> snowyGrassBlocks = new HashSet<>();
-        snowyGrassBlocks.add("minecraft:grass_block");
-        snowyGrassBlocks.add("minecraft:podzol");
-        snowyGrassBlocks.add("minecraft:mycelium");
+    private SnowyGrassConnectionHandler(int snowyState, int bareState) {
+        this.snowyState = snowyState;
+        this.bareState = bareState;
+    }
 
-        GRASS_BLOCKS.defaultReturnValue(-1);
-        final SnowyGrassConnectionHandler handler = new SnowyGrassConnectionHandler();
-        return blockData -> {
-            if (snowyGrassBlocks.contains(blockData.getMinecraftKey())) {
-                ConnectionData.connectionHandlerMap.put(blockData.getSavedBlockStateId(), handler);
-                blockData.set("snowy", "true");
-                GRASS_BLOCKS.put(new GrassBlock(blockData.getSavedBlockStateId(), true), blockData.getBlockStateId());
-                blockData.set("snowy", "false");
-                GRASS_BLOCKS.put(new GrassBlock(blockData.getSavedBlockStateId(), false), blockData.getBlockStateId());
-            }
-            if (blockData.getMinecraftKey().equals("minecraft:snow") || blockData.getMinecraftKey().equals("minecraft:snow_block")) {
-                ConnectionData.connectionHandlerMap.put(blockData.getSavedBlockStateId(), handler);
-                SnowyGrassConnectionHandler.SNOWY_GRASS_BLOCKS.add(blockData.getSavedBlockStateId());
-            }
+    static void init() {
+        final ConnectionData.ConnectorInitAction grassAction = blockData -> {
+            blockData.set("snowy", "true");
+            int snowyState = blockData.getBlockStateId();
+            blockData.set("snowy", "false");
+            int bareState = blockData.getBlockStateId();
+            ConnectionData.registerConnectionHandler(blockData.getSavedBlockStateId(), new SnowyGrassConnectionHandler(snowyState, bareState));
         };
+        ConnectionData.registerInitAction("minecraft:grass_block", grassAction);
+        ConnectionData.registerInitAction("minecraft:podzol", grassAction);
+        ConnectionData.registerInitAction("minecraft:mycelium", grassAction);
+
+        final ConnectionData.ConnectorInitAction snowAction = blockData -> ConnectionData.registerConnectionHandler(blockData.getSavedBlockStateId(), SNOW_HANDLER);
+        ConnectionData.registerInitAction("minecraft:snow", snowAction);
+        ConnectionData.registerInitAction("minecraft:snow_block", snowAction);
     }
 
     @Override
-    public int connect(UserConnection user, BlockPosition position, int blockState) {
-        int blockUpId = getBlockData(user, position.getRelative(BlockFace.TOP));
-        int newId = GRASS_BLOCKS.getInt(new GrassBlock(blockState, SNOWY_GRASS_BLOCKS.contains(blockUpId)));
-        return newId != -1 ? newId : blockState;
-    }
-
-    private record GrassBlock(int blockStateId, boolean snowy) {
+    public int connect(UserConnection user, UserBlockData blockData, BlockPosition position, int blockState) {
+        int blockAbove = blockData.getBlockData(position.x(), position.y() + 1, position.z());
+        return ConnectionData.getConnectionHandler(blockAbove) == SNOW_HANDLER ? snowyState : bareState;
     }
 }

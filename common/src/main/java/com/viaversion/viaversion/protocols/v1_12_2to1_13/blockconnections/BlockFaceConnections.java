@@ -19,32 +19,38 @@ package com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections;
 
 import com.google.common.base.Preconditions;
 import com.viaversion.viaversion.api.minecraft.BlockFace;
-import it.unimi.dsi.fastutil.ints.Int2ObjectArrayMap;
-import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import java.util.Arrays;
 import java.util.List;
 
-public final class BlockData {
+/**
+ * Block face connections packed into a single int: 4 bits (one per horizontal face, indexed by
+ * {@link BlockFace#ordinal()}) for each connection type, plus a flag bit for the pre-1.12 stair quirk.
+ */
+public final class BlockFaceConnections {
     private static final List<String> CONNECTION_TYPES = Arrays.asList("fence", "netherFence", "pane", "cobbleWall", "redstone", "allFalseIfStairPre1_12");
     private static final int MAGIC_STAIRS_ID = connectionTypeId("allFalseIfStairPre1_12");
-    private final Int2ObjectMap<boolean[]> connectData = new Int2ObjectArrayMap<>();
+    private static final int MAGIC_STAIRS_FLAG = 1 << 24;
 
-    public void put(final int blockConnectionTypeId, final boolean[] booleans) {
-        connectData.put(blockConnectionTypeId, booleans);
-    }
-
-    public boolean connectsTo(final int blockConnectionTypeId, final BlockFace face, final boolean pre1_12AbstractFence) {
-        if (pre1_12AbstractFence && connectData.containsKey(MAGIC_STAIRS_ID)) {
-            return false;
-        }
-
-        final boolean[] booleans = connectData.get(blockConnectionTypeId);
-        return booleans != null && booleans[face.ordinal()];
+    private BlockFaceConnections() {
     }
 
     public static int connectionTypeId(final String blockConnection) {
         final int connectionTypeId = CONNECTION_TYPES.indexOf(blockConnection);
         Preconditions.checkArgument(connectionTypeId != -1, "Unknown connection type: " + blockConnection);
         return connectionTypeId;
+    }
+
+    static int addToProfile(final int profile, final int connectionTypeId, final byte connections) {
+        if (connectionTypeId == MAGIC_STAIRS_ID) {
+            return profile | MAGIC_STAIRS_FLAG;
+        }
+        return profile | (connections & 0xF) << (connectionTypeId * 4);
+    }
+
+    static boolean connectsTo(final int profile, final int blockConnectionTypeId, final BlockFace face, final boolean pre1_12AbstractFence) {
+        if (pre1_12AbstractFence && (profile & MAGIC_STAIRS_FLAG) != 0) {
+            return false;
+        }
+        return (profile & 1 << (blockConnectionTypeId * 4 + face.ordinal())) != 0;
     }
 }

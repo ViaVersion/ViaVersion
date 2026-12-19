@@ -21,35 +21,29 @@ import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.BlockFace;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
 import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
-import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
-import it.unimi.dsi.fastutil.ints.IntSet;
+import com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections.providers.UserBlockData;
 import java.util.Arrays;
 
 public abstract class AbstractFenceConnectionHandler implements ConnectionHandler {
     private static final StairConnectionHandler STAIR_CONNECTION_HANDLER = new StairConnectionHandler();
-    private final IntSet blockStates = new IntOpenHashSet();
     private final int[] connectedBlockStates = new int[statesSize()];
     private final int blockConnectionsTypeId;
 
     protected AbstractFenceConnectionHandler(String blockConnections) {
-        this.blockConnectionsTypeId = blockConnections != null ? BlockData.connectionTypeId(blockConnections) : -1;
+        this.blockConnectionsTypeId = blockConnections != null ? BlockFaceConnections.connectionTypeId(blockConnections) : -1;
         Arrays.fill(connectedBlockStates, -1);
     }
 
-    ConnectionData.ConnectorInitAction getInitAction(final String key) {
-        final AbstractFenceConnectionHandler handler = this;
-        return blockData -> {
-            if (key.equals(blockData.getMinecraftKey())) {
-                if (blockData.hasData("waterlogged") && blockData.getValue("waterlogged").equals("true")) {
-                    return;
-                }
-
-                blockStates.add(blockData.getSavedBlockStateId());
-                ConnectionData.connectionHandlerMap.put(blockData.getSavedBlockStateId(), handler);
-                byte internalStateId = getStates(blockData);
-                connectedBlockStates[internalStateId] = blockData.getSavedBlockStateId();
+    void registerInitAction(final String key) {
+        ConnectionData.registerInitAction(key, blockData -> {
+            if (blockData.hasData("waterlogged") && blockData.getValue("waterlogged").equals("true")) {
+                return;
             }
-        };
+
+            ConnectionData.registerConnectionHandler(blockData.getSavedBlockStateId(), this);
+            byte internalStateId = getStates(blockData);
+            connectedBlockStates[internalStateId] = blockData.getSavedBlockStateId();
+        });
     }
 
     protected byte getStates(WrappedBlockData blockData) {
@@ -61,13 +55,13 @@ public abstract class AbstractFenceConnectionHandler implements ConnectionHandle
         return states;
     }
 
-    protected byte getStates(UserConnection user, BlockPosition position) {
+    protected byte getStates(UserConnection user, UserBlockData blockData, BlockPosition position) {
         byte states = 0;
         boolean pre1_12 = user.getProtocolInfo().serverProtocolVersion().olderThan(ProtocolVersion.v1_12);
-        if (connects(BlockFace.EAST, getBlockData(user, position.getRelative(BlockFace.EAST)), pre1_12)) states |= 1;
-        if (connects(BlockFace.NORTH, getBlockData(user, position.getRelative(BlockFace.NORTH)), pre1_12)) states |= 2;
-        if (connects(BlockFace.SOUTH, getBlockData(user, position.getRelative(BlockFace.SOUTH)), pre1_12)) states |= 4;
-        if (connects(BlockFace.WEST, getBlockData(user, position.getRelative(BlockFace.WEST)), pre1_12)) states |= 8;
+        if (connects(BlockFace.EAST, getBlockData(user, blockData, position.getRelative(BlockFace.EAST)), pre1_12)) states |= 1;
+        if (connects(BlockFace.NORTH, getBlockData(user, blockData, position.getRelative(BlockFace.NORTH)), pre1_12)) states |= 2;
+        if (connects(BlockFace.SOUTH, getBlockData(user, blockData, position.getRelative(BlockFace.SOUTH)), pre1_12)) states |= 4;
+        if (connects(BlockFace.WEST, getBlockData(user, blockData, position.getRelative(BlockFace.WEST)), pre1_12)) states |= 8;
         return states;
     }
 
@@ -75,26 +69,31 @@ public abstract class AbstractFenceConnectionHandler implements ConnectionHandle
         return 16;
     }
 
+    /**
+     * Returns the block state at the given position, with stairs already connected, given their
+     * connection profiles depend on their connected shape.
+     *
+     * @param user      user connection
+     * @param blockData block data to read from
+     * @param position  position of the block
+     * @return block state at the position
+     */
     @Override
-    public int getBlockData(UserConnection user, BlockPosition position) {
-        return STAIR_CONNECTION_HANDLER.connect(user, position, ConnectionHandler.super.getBlockData(user, position));
+    public int getBlockData(UserConnection user, UserBlockData blockData, BlockPosition position) {
+        return STAIR_CONNECTION_HANDLER.connect(user, blockData, position, blockData.getBlockData(position.x(), position.y(), position.z()));
     }
 
     @Override
-    public int connect(UserConnection user, BlockPosition position, int blockState) {
-        final int newBlockState = connectedBlockStates[getStates(user, position)];
+    public int connect(UserConnection user, UserBlockData blockData, BlockPosition position, int blockState) {
+        final int newBlockState = connectedBlockStates[getStates(user, blockData, position)];
         return newBlockState == -1 ? blockState : newBlockState;
     }
 
     protected boolean connects(BlockFace side, int blockState, boolean pre1_12) {
-        if (blockStates.contains(blockState)) return true;
+        // Same block: all of its non-waterlogged states are registered to this handler, see registerInitAction
+        if (ConnectionData.getConnectionHandler(blockState) == this) return true;
         if (blockConnectionsTypeId == -1) return false;
 
-        BlockData blockData = ConnectionData.blockConnectionData.get(blockState);
-        return blockData != null && blockData.connectsTo(blockConnectionsTypeId, side.opposite(), pre1_12);
-    }
-
-    public IntSet getBlockStates() {
-        return blockStates;
+        return ConnectionData.connectsTo(blockState, blockConnectionsTypeId, side.opposite(), pre1_12);
     }
 }

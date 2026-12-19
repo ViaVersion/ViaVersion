@@ -26,10 +26,10 @@ public final class WrappedBlockData {
     private final String minecraftKey;
     private final int savedBlockStateId;
 
-    public static WrappedBlockData fromString(String s) {
+    public static WrappedBlockData fromString(String s, int savedBlockStateId) {
         String[] array = s.split("\\[");
         String key = array[0];
-        WrappedBlockData wrappedBlockdata = new WrappedBlockData(key, ConnectionData.getId(s));
+        WrappedBlockData wrappedBlockdata = new WrappedBlockData(key, savedBlockStateId);
         if (array.length > 1) {
             String blockData = array[1];
             blockData = blockData.replace("]", "");

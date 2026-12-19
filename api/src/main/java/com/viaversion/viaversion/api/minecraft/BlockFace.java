@@ -22,9 +22,6 @@
  */
 package com.viaversion.viaversion.api.minecraft;
 
-import java.util.EnumMap;
-import java.util.Map;
-
 public enum BlockFace {
     NORTH((byte) 0, (byte) 0, (byte) -1, EnumAxis.Z),
     SOUTH((byte) 0, (byte) 0, (byte) 1, EnumAxis.Z),
@@ -33,21 +30,20 @@ public enum BlockFace {
     TOP((byte) 0, (byte) 1, (byte) 0, EnumAxis.Y),
     BOTTOM((byte) 0, (byte) -1, (byte) 0, EnumAxis.Y);
 
-    private static final Map<BlockFace, BlockFace> opposites = new EnumMap<>(BlockFace.class);
-
     static {
-        opposites.put(BlockFace.NORTH, BlockFace.SOUTH);
-        opposites.put(BlockFace.SOUTH, BlockFace.NORTH);
-        opposites.put(BlockFace.EAST, BlockFace.WEST);
-        opposites.put(BlockFace.WEST, BlockFace.EAST);
-        opposites.put(BlockFace.TOP, BlockFace.BOTTOM);
-        opposites.put(BlockFace.BOTTOM, BlockFace.TOP);
+        NORTH.opposite = SOUTH;
+        SOUTH.opposite = NORTH;
+        EAST.opposite = WEST;
+        WEST.opposite = EAST;
+        TOP.opposite = BOTTOM;
+        BOTTOM.opposite = TOP;
     }
 
     private final byte modX;
     private final byte modY;
     private final byte modZ;
     private final EnumAxis axis;
+    private BlockFace opposite;
 
     BlockFace(byte modX, byte modY, byte modZ, EnumAxis axis) {
         this.modX = modX;
@@ -57,7 +53,7 @@ public enum BlockFace {
     }
 
     public BlockFace opposite() {
-        return opposites.get(this);
+        return opposite;
     }
 
     public byte modX() {

@@ -42,9 +42,9 @@ public class BlockEntityProvider implements Provider {
 
     public BlockEntityProvider(final Protocol1_12_2To1_13 protocol) {
         handlers.put("minecraft:flower_pot", new FlowerPotHandler());
-        handlers.put("minecraft:bed", new BedHandler());
-        handlers.put("minecraft:banner", new BannerHandler());
-        handlers.put("minecraft:skull", new SkullHandler());
+        handlers.put("minecraft:bed", new BedHandler(protocol));
+        handlers.put("minecraft:banner", new BannerHandler(protocol));
+        handlers.put("minecraft:skull", new SkullHandler(protocol));
         handlers.put("minecraft:mob_spawner", new SpawnerHandler());
         handlers.put("minecraft:command_block", new CommandBlockHandler(protocol));
 

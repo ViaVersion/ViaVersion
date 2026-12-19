@@ -19,8 +19,8 @@ package com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections;
 
 public class NetherFenceConnectionHandler extends AbstractFenceConnectionHandler {
 
-    static ConnectionData.ConnectorInitAction init() {
-        return new NetherFenceConnectionHandler("netherFence").getInitAction("minecraft:nether_brick_fence");
+    static void init() {
+        new NetherFenceConnectionHandler("netherFence").registerInitAction("minecraft:nether_brick_fence");
     }
 
     public NetherFenceConnectionHandler(String blockConnections) {

@@ -274,6 +274,18 @@ public final class DataPaletteImpl implements DataPalette {
         inversePalette = null;
     }
 
+    /**
+     * Returns a copy of this palette.
+     *
+     * @return copy of this palette
+     */
+    public DataPaletteImpl copy() {
+        final DataPaletteImpl copy = new DataPaletteImpl(values.size(), palette.size());
+        copy.palette.addElements(0, palette.elements(), 0, palette.size());
+        copy.values = values.copyFor(copy);
+        return copy;
+    }
+
     interface ChunkData {
         int get(int idx);
 
@@ -285,6 +297,14 @@ public final class DataPaletteImpl implements DataPalette {
          * Packs all values into the given compact long array.
          */
         void packInto(long[] data, int bitsPerValue);
+
+        /**
+         * Returns a copy of this data, to be owned by the given palette.
+         *
+         * @param palette palette owning the copy
+         * @return copy of this data
+         */
+        ChunkData copyFor(DataPaletteImpl palette);
     }
 
     private final class SingleChunkData implements ChunkData {
@@ -316,6 +336,11 @@ public final class DataPaletteImpl implements DataPalette {
         @Override
         public void packInto(final long[] data, final int bitsPerValue) {
             // All values are 0, nothing to write
+        }
+
+        @Override
+        public ChunkData copyFor(final DataPaletteImpl palette) {
+            return palette.new SingleChunkData(size);
         }
     }
 
@@ -355,6 +380,11 @@ public final class DataPaletteImpl implements DataPalette {
         public void packInto(final long[] out, final int bitsPerValue) {
             CompactArrayUtil.packWithPadding(data, out, bitsPerValue);
         }
+
+        @Override
+        public ChunkData copyFor(final DataPaletteImpl palette) {
+            return palette.new ByteChunkData(data.clone());
+        }
     }
 
     private static final class ShortChunkData implements ChunkData {
@@ -365,6 +395,10 @@ public final class DataPaletteImpl implements DataPalette {
             for (int i = 0; i < data.length; i++) {
                 this.data[i] = (short) (data[i] & 0xFF);
             }
+        }
+
+        private ShortChunkData(short[] data) {
+            this.data = data;
         }
 
         @Override
@@ -385,6 +419,11 @@ public final class DataPaletteImpl implements DataPalette {
         @Override
         public void packInto(final long[] out, final int bitsPerValue) {
             CompactArrayUtil.packWithPadding(data, out, bitsPerValue);
+        }
+
+        @Override
+        public ChunkData copyFor(final DataPaletteImpl palette) {
+            return new ShortChunkData(data.clone());
         }
     }
 
@@ -438,6 +477,12 @@ public final class DataPaletteImpl implements DataPalette {
             // Always called with bitsPerValue != newBitsPerValue, which should only really happen if the server sends an unncessarily high bit width,
             // or if the number of ids shrunk in replaceIds. Rare enough to not need its own special method
             extractData().packInto(out, newBitsPerValue);
+        }
+
+        @Override
+        public ChunkData copyFor(final DataPaletteImpl palette) {
+            // The long array is never modified, only replaced by another ChunkData on write, so it can be shared
+            return palette.new PackedChunkData(data, bitsPerValue, valuesPerLong, size);
         }
     }
 }

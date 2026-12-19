@@ -789,7 +789,7 @@ public class Protocol1_12_2To1_13 extends AbstractProtocol<ClientboundPackets1_1
 
     @Override
     protected void onMappingDataLoaded() {
-        ConnectionData.init();
+        ConnectionData.init(this);
         RecipeData.init();
         BlockIdData.init();
 

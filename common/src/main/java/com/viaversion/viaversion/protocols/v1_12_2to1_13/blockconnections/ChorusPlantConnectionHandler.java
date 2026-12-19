@@ -20,31 +20,23 @@ package com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.BlockFace;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
-import java.util.ArrayList;
-import java.util.List;
+import com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections.providers.UserBlockData;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.ints.IntSet;
 
 public class ChorusPlantConnectionHandler extends AbstractFenceConnectionHandler {
+    private final IntSet flowerStates = new IntOpenHashSet();
     private final int endstone;
 
-    static List<ConnectionData.ConnectorInitAction> init() {
-        List<ConnectionData.ConnectorInitAction> actions = new ArrayList<>(2);
+    static void init() {
         ChorusPlantConnectionHandler handler = new ChorusPlantConnectionHandler();
-        actions.add(handler.getInitAction("minecraft:chorus_plant"));
-        actions.add(handler.getExtraAction());
-        return actions;
+        handler.registerInitAction("minecraft:chorus_plant");
+        ConnectionData.registerInitAction("minecraft:chorus_flower", blockData -> handler.flowerStates.add(blockData.getSavedBlockStateId()));
     }
 
     public ChorusPlantConnectionHandler() {
         super(null);
         endstone = ConnectionData.getId("minecraft:end_stone");
-    }
-
-    private ConnectionData.ConnectorInitAction getExtraAction() {
-        return blockData -> {
-            if (blockData.getMinecraftKey().equals("minecraft:chorus_flower")) {
-                getBlockStates().add(blockData.getSavedBlockStateId());
-            }
-        };
     }
 
     @Override
@@ -61,15 +53,17 @@ public class ChorusPlantConnectionHandler extends AbstractFenceConnectionHandler
     }
 
     @Override
-    protected byte getStates(UserConnection user, BlockPosition position) {
-        byte states = super.getStates(user, position);
-        if (connects(BlockFace.TOP, getBlockData(user, position.getRelative(BlockFace.TOP)), false)) states |= 16;
-        if (connects(BlockFace.BOTTOM, getBlockData(user, position.getRelative(BlockFace.BOTTOM)), false)) states |= 32;
+    protected byte getStates(UserConnection user, UserBlockData blockData, BlockPosition position) {
+        byte states = super.getStates(user, blockData, position);
+        if (connects(BlockFace.TOP, getBlockData(user, blockData, position.getRelative(BlockFace.TOP)), false)) states |= 16;
+        if (connects(BlockFace.BOTTOM, getBlockData(user, blockData, position.getRelative(BlockFace.BOTTOM)), false)) states |= 32;
         return states;
     }
 
     @Override
     protected boolean connects(BlockFace side, int blockState, boolean pre1_12) {
-        return getBlockStates().contains(blockState) || (side == BlockFace.BOTTOM && blockState == endstone);
+        return super.connects(side, blockState, pre1_12)
+            || flowerStates.contains(blockState)
+            || (side == BlockFace.BOTTOM && blockState == endstone);
     }
 }

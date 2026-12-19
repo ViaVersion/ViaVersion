@@ -23,7 +23,7 @@ public class MelonConnectionHandler extends AbstractStempConnectionHandler {
         super(baseStateId);
     }
 
-    static ConnectionData.ConnectorInitAction init() {
-        return new MelonConnectionHandler("minecraft:melon_stem[age=7]").getInitAction("minecraft:melon", "minecraft:attached_melon_stem");
+    static void init() {
+        new MelonConnectionHandler("minecraft:melon_stem[age=7]").registerInitActions("minecraft:melon_stem", "minecraft:melon", "minecraft:attached_melon_stem");
     }
 }

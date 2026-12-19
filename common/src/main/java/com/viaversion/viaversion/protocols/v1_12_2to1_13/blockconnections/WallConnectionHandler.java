@@ -18,20 +18,15 @@
 package com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections;
 
 import com.viaversion.viaversion.api.connection.UserConnection;
-import com.viaversion.viaversion.api.minecraft.BlockFace;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
-import java.util.ArrayList;
-import java.util.List;
+import com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections.providers.UserBlockData;
 
 public class WallConnectionHandler extends AbstractFenceConnectionHandler {
 
-    static List<ConnectionData.ConnectorInitAction> init() {
-        List<ConnectionData.ConnectorInitAction> actions = new ArrayList<>(2);
-        actions.add(new WallConnectionHandler("cobbleWall").getInitAction("minecraft:cobblestone_wall"));
-        actions.add(new WallConnectionHandler("cobbleWall").getInitAction("minecraft:mossy_cobblestone_wall"));
-        return actions;
+    static void init() {
+        new WallConnectionHandler("cobbleWall").registerInitAction("minecraft:cobblestone_wall");
+        new WallConnectionHandler("cobbleWall").registerInitAction("minecraft:mossy_cobblestone_wall");
     }
-
 
     public WallConnectionHandler(String blockConnections) {
         super(blockConnections);
@@ -45,9 +40,9 @@ public class WallConnectionHandler extends AbstractFenceConnectionHandler {
     }
 
     @Override
-    protected byte getStates(UserConnection user, BlockPosition position) {
-        byte states = super.getStates(user, position);
-        if (up(user, position, states)) states |= 16;
+    protected byte getStates(UserConnection user, UserBlockData blockData, BlockPosition position) {
+        byte states = super.getStates(user, blockData, position);
+        if (up(blockData, position, states)) states |= 16;
         return states;
     }
 
@@ -56,9 +51,9 @@ public class WallConnectionHandler extends AbstractFenceConnectionHandler {
         return 32;
     }
 
-    private boolean up(UserConnection user, BlockPosition position, byte states) {
+    private boolean up(UserBlockData blockData, BlockPosition position, byte states) {
         // Only straight walls with air above have no post, see BlockWall#getActualState
         boolean straight = states == (2 | 4) || states == (1 | 8);
-        return !straight || getBlockData(user, position.getRelative(BlockFace.TOP)) != 0;
+        return !straight || blockData.getBlockData(position.x(), position.y() + 1, position.z()) != 0;
     }
 }

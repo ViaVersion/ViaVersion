@@ -22,6 +22,7 @@ import com.viaversion.nbt.tag.NumberTag;
 import com.viaversion.nbt.tag.Tag;
 import com.viaversion.viaversion.api.Via;
 import com.viaversion.viaversion.api.connection.UserConnection;
+import com.viaversion.viaversion.api.data.IdRanges;
 import com.viaversion.viaversion.api.data.MappingDataLoader;
 import com.viaversion.viaversion.api.minecraft.BlockChangeRecord1_8;
 import com.viaversion.viaversion.api.minecraft.BlockFace;
@@ -29,6 +30,7 @@ import com.viaversion.viaversion.api.minecraft.BlockPosition;
 import com.viaversion.viaversion.api.minecraft.chunks.Chunk;
 import com.viaversion.viaversion.api.minecraft.chunks.ChunkSection;
 import com.viaversion.viaversion.api.minecraft.chunks.DataPalette;
+import com.viaversion.viaversion.api.minecraft.chunks.DataPaletteImpl;
 import com.viaversion.viaversion.api.minecraft.chunks.PaletteType;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
 import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
@@ -39,42 +41,45 @@ import com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections.provid
 import com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections.providers.UserBlockData;
 import com.viaversion.viaversion.protocols.v1_12_2to1_13.data.BlockStates1_13;
 import com.viaversion.viaversion.protocols.v1_12_2to1_13.packet.ClientboundPackets1_13;
-import com.viaversion.viaversion.api.data.IdRanges;
 import com.viaversion.viaversion.util.Key;
-import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
-import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
+import it.unimi.dsi.fastutil.objects.Object2IntMaps;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Map.Entry;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 public final class ConnectionData {
     public static BlockConnectionProvider blockConnectionProvider;
     static final Object2IntMap<String> KEY_TO_ID = new Object2IntOpenHashMap<>(8582);
-    static final IntSet OCCLUDING_STATES = new IntOpenHashSet(377);
-    static Int2ObjectMap<ConnectionHandler> connectionHandlerMap = new Int2ObjectOpenHashMap<>();
-    static Int2ObjectMap<BlockData> blockConnectionData = new Int2ObjectOpenHashMap<>();
+    private static final BlockFace[] FACES = BlockFace.values();
     private static final BlockChangeRecord1_8[] EMPTY_RECORDS = new BlockChangeRecord1_8[0];
+    // Indexed by block state id for fast lookups in hot paths
+    private static ConnectionHandler[] connectionHandlers = new ConnectionHandler[0];
+    private static int[] connectionProfiles;
+    private static boolean[] occludingStates;
+    private static Map<String, List<ConnectorInitAction>> initActions;
 
     static {
         KEY_TO_ID.defaultReturnValue(-1);
     }
 
     public static void update(UserConnection user, BlockPosition position) {
+        UserBlockData blockData = blockConnectionProvider.forUser(user);
         Boolean inSync = null;
 
-        for (BlockFace face : BlockFace.values()) {
+        for (BlockFace face : FACES) {
             BlockPosition pos = position.getRelative(face);
-            int blockState = blockConnectionProvider.getBlockData(user, pos.x(), pos.y(), pos.z());
-            ConnectionHandler handler = connectionHandlerMap.get(blockState);
+            int blockState = blockData.getBlockData(pos.x(), pos.y(), pos.z());
+            ConnectionHandler handler = getConnectionHandler(blockState);
             if (handler == null) {
                 continue;
             }
 
-            int newBlockState = handler.connect(user, pos, blockState);
+            int newBlockState = handler.connect(user, blockData, pos, blockState);
             if (newBlockState == blockState) {
                 if (inSync == null) {
                     inSync = blockConnectionProvider.storesBlocks(user, position);
@@ -96,7 +101,7 @@ public final class ConnectionData {
 
     public static void updateBlockStorage(UserConnection userConnection, int x, int y, int z, int blockState) {
         if (!needStoreBlocks()) return;
-        if (ConnectionData.isWelcome(blockState)) {
+        if (isWelcome(blockState)) {
             blockConnectionProvider.storeBlock(userConnection, x, y, z, blockState);
         } else {
             blockConnectionProvider.removeBlock(userConnection, x, y, z);
@@ -120,6 +125,8 @@ public final class ConnectionData {
     public static void connectBlocks(UserConnection user, Chunk chunk) {
         int xOff = chunk.getX() << 4;
         int zOff = chunk.getZ() << 4;
+        // Read blocks within the chunk from its own palettes, only hitting the block storage for neighboring chunks
+        UserBlockData blockData = new ChunkUserBlockData(chunk, blockConnectionProvider.forUser(user));
 
         for (int s = 0; s < chunk.getSections().length; s++) {
             ChunkSection section = chunk.getSections()[s];
@@ -128,39 +135,71 @@ public final class ConnectionData {
             }
 
             DataPalette blocks = section.palette(PaletteType.BLOCKS);
+            int yOff = s << 4;
 
-            boolean willConnect = false;
-            for (int p = 0; p < blocks.size(); p++) {
-                int id = blocks.idByIndex(p);
-                if (ConnectionData.connects(id)) {
-                    willConnect = true;
-                    break;
+            blocks.forEachMatchingCoordinate(ConnectionData::connects, idx -> {
+                int id = blocks.idAt(idx);
+                BlockPosition position = new BlockPosition(xOff + ChunkSection.xFromIndex(idx), yOff + ChunkSection.yFromIndex(idx), zOff + ChunkSection.zFromIndex(idx));
+                int connectedId = connectionHandlers[id].connect(user, blockData, position, id);
+                if (connectedId != id) {
+                    blocks.setIdAt(idx, connectedId); // A bit scary, but safe for the visited positions specifically
                 }
-            }
-            if (!willConnect) {
+            });
+        }
+    }
+
+    /**
+     * Stores the chunk's blocks, to be called after {@link #connectBlocks(UserConnection, Chunk)} and before neighbor updates.
+     *
+     * @param user  user connection
+     * @param chunk chunk with its blocks already connected
+     */
+    public static void storeBlocks(UserConnection user, Chunk chunk) {
+        if (!needStoreBlocks()) {
+            return;
+        }
+
+        for (int s = 0; s < chunk.getSections().length; s++) {
+            ChunkSection section = chunk.getSections()[s];
+            if (section == null) {
                 continue;
             }
 
-            int yOff = s << 4;
-
-            for (int idx = 0; idx < ChunkSection.SIZE; idx++) {
-                int id = blocks.idAt(idx);
-                ConnectionHandler handler = ConnectionData.getConnectionHandler(id);
-                if (handler == null) {
-                    continue;
+            DataPalette blocks = section.palette(PaletteType.BLOCKS);
+            boolean willSave = false;
+            for (int p = 0; p < blocks.size(); p++) {
+                if (isWelcome(blocks.idByIndex(p))) {
+                    willSave = true;
+                    break;
                 }
+            }
 
-                BlockPosition position = new BlockPosition(xOff + ChunkSection.xFromIndex(idx), yOff + ChunkSection.yFromIndex(idx), zOff + ChunkSection.zFromIndex(idx));
-                int connectedId = handler.connect(user, position, id);
-                if (connectedId != id) {
-                    blocks.setIdAt(idx, connectedId);
-                    updateBlockStorage(user, position.x(), position.y(), position.z(), connectedId);
-                }
+            if (willSave) {
+                // Copy, since chunks will be edited by later protocols
+                blockConnectionProvider.storeSection(user, chunk.getX(), s, chunk.getZ(), copy(blocks));
+            } else if (!chunk.isFullChunk()) { // Chunk update
+                // Remove any previously stored data
+                blockConnectionProvider.unloadChunkSection(user, chunk.getX(), s, chunk.getZ());
             }
         }
     }
 
-    public static void init() {
+    private static DataPalette copy(DataPalette palette) {
+        if (palette instanceof DataPaletteImpl impl) {
+            return impl.copy();
+        }
+
+        DataPaletteImpl copy = new DataPaletteImpl(ChunkSection.SIZE, palette.size());
+        for (int i = 0; i < palette.size(); i++) {
+            copy.addId(palette.idByIndex(i));
+        }
+        for (int i = 0; i < ChunkSection.SIZE; i++) {
+            copy.setPaletteIndexAt(i, palette.paletteIndexAt(i));
+        }
+        return copy;
+    }
+
+    public static void init(Protocol1_12_2To1_13 protocol) {
         final ProtocolVersion version = Via.getAPI().getServerVersion().lowestSupportedProtocolVersion();
         if (!Via.getConfig().isServersideBlockConnections() || (version.isKnown() && version.newerThan(ProtocolVersion.v1_12_2))) {
             return;
@@ -170,84 +209,118 @@ public final class ConnectionData {
         CompoundTag blockStatesData = MappingDataLoader.INSTANCE.loadNBT("blockstates-1.13.nbt");
         BlockStates1_13.forEach(blockStatesData, KEY_TO_ID::put);
 
-        connectionHandlerMap = new Int2ObjectOpenHashMap<>(3650);
+        final int blockStates = KEY_TO_ID.size();
+        connectionHandlers = new ConnectionHandler[blockStates];
 
-        if (!Via.getConfig().isReduceBlockStorageMemory()) {
-            blockConnectionData = new Int2ObjectOpenHashMap<>(2048);
+        int[] profiles = new int[blockStates];
+        boolean[] occluding = new boolean[blockStates];
 
-            CompoundTag data = MappingDataLoader.INSTANCE.loadNBT("blockConnections.nbt");
-            for (CompoundTag profileTag : data.getListTag("profiles", CompoundTag.class)) {
-                BlockData blockData = new BlockData();
-                for (Entry<String, Tag> entry : profileTag.entrySet()) {
-                    String key = entry.getKey();
-                    if (key.equals("ids")) {
-                        continue;
-                    }
-
-                    byte connections = ((NumberTag) entry.getValue()).asByte();
-                    boolean[] attachingFaces = new boolean[4];
-                    for (int i = 0; i < attachingFaces.length; i++) {
-                        attachingFaces[i] = (connections & (1 << i)) != 0;
-                    }
-
-                    int connectionTypeId = Integer.parseInt(key);
-                    blockData.put(connectionTypeId, attachingFaces);
+        CompoundTag data = MappingDataLoader.INSTANCE.loadNBT("blockConnections.nbt");
+        for (CompoundTag profileTag : data.getListTag("profiles", CompoundTag.class)) {
+            int profile = 0;
+            for (Entry<String, Tag> entry : profileTag.entrySet()) {
+                String key = entry.getKey();
+                if (key.equals("ids")) {
+                    continue;
                 }
 
-                IdRanges.forEachId(profileTag.getByteArrayTag("ids"), id -> blockConnectionData.put(id, blockData));
+                profile = BlockFaceConnections.addToProfile(profile, Integer.parseInt(key), ((NumberTag) entry.getValue()).asByte());
             }
 
-            IdRanges.forEachId(data.getByteArrayTag("occluding-states"), OCCLUDING_STATES::add);
+            final int finalProfile = profile;
+            IdRanges.forEachId(profileTag.getByteArrayTag("ids"), id -> profiles[id] = finalProfile);
         }
 
-        List<ConnectorInitAction> initActions = new ArrayList<>();
-        initActions.add(PumpkinConnectionHandler.init());
-        initActions.addAll(BasicFenceConnectionHandler.init());
-        initActions.add(NetherFenceConnectionHandler.init());
-        initActions.addAll(WallConnectionHandler.init());
-        initActions.add(MelonConnectionHandler.init());
-        initActions.addAll(GlassConnectionHandler.init());
-        initActions.add(ChestConnectionHandler.init());
-        initActions.add(DoorConnectionHandler.init());
-        initActions.add(RedstoneConnectionHandler.init());
-        initActions.add(StairConnectionHandler.init());
-        initActions.add(FlowerConnectionHandler.init());
-        initActions.addAll(ChorusPlantConnectionHandler.init());
-        initActions.add(TripwireConnectionHandler.init());
-        initActions.add(SnowyGrassConnectionHandler.init());
-        initActions.add(FireConnectionHandler.init());
+        IdRanges.forEachId(data.getByteArrayTag("occluding-states"), id -> occluding[id] = true);
+        connectionProfiles = profiles;
+        occludingStates = occluding;
+
+        initActions = new HashMap<>();
+        PumpkinConnectionHandler.init();
+        BasicFenceConnectionHandler.init();
+        NetherFenceConnectionHandler.init();
+        WallConnectionHandler.init();
+        MelonConnectionHandler.init();
+        GlassConnectionHandler.init();
+        ChestConnectionHandler.init();
+        DoorConnectionHandler.init();
+        RedstoneConnectionHandler.init();
+        StairConnectionHandler.init();
+        FlowerConnectionHandler.init();
+        ChorusPlantConnectionHandler.init();
+        TripwireConnectionHandler.init();
+        SnowyGrassConnectionHandler.init();
+        FireConnectionHandler.init();
         if (Via.getConfig().isVineClimbFix()) {
-            initActions.add(VineConnectionHandler.init());
+            VineConnectionHandler.init();
         }
 
-        for (String key : KEY_TO_ID.keySet()) {
-            WrappedBlockData wrappedBlockData = WrappedBlockData.fromString(key);
-            for (ConnectorInitAction action : initActions) {
+        for (Object2IntMap.Entry<String> entry : Object2IntMaps.fastIterable(KEY_TO_ID)) {
+            String key = entry.getKey();
+            int bracketIndex = key.indexOf('[');
+            String identifier = Key.namespaced(bracketIndex == -1 ? key : key.substring(0, bracketIndex));
+            List<ConnectorInitAction> actions = initActions.get(identifier);
+            if (actions == null) {
+                continue;
+            }
+
+            WrappedBlockData wrappedBlockData = WrappedBlockData.fromString(key, entry.getIntValue());
+            for (ConnectorInitAction action : actions) {
                 action.check(wrappedBlockData);
             }
         }
+        initActions = null;
 
         if (Via.getConfig().getBlockConnectionMethod().equalsIgnoreCase("packet")) {
-            blockConnectionProvider = new PacketBlockConnectionProvider();
+            blockConnectionProvider = new PacketBlockConnectionProvider(protocol);
             Via.getManager().getProviders().register(BlockConnectionProvider.class, blockConnectionProvider);
         }
     }
 
+    static void registerInitAction(String key, ConnectorInitAction action) {
+        initActions.computeIfAbsent(key, k -> new ArrayList<>(4)).add(action);
+    }
+
+    static void registerConnectionHandler(int blockState, ConnectionHandler handler) {
+        connectionHandlers[blockState] = handler;
+    }
+
+    static int blockStateCount() {
+        return connectionHandlers.length;
+    }
+
     public static boolean isWelcome(int blockState) {
-        return blockConnectionData.containsKey(blockState) || connectionHandlerMap.containsKey(blockState);
+        int[] profiles = connectionProfiles;
+        return (profiles != null && blockState >= 0 && blockState < profiles.length && profiles[blockState] != 0)
+            || getConnectionHandler(blockState) != null;
     }
 
     public static boolean connects(int blockState) {
-        return connectionHandlerMap.containsKey(blockState);
+        return getConnectionHandler(blockState) != null;
+    }
+
+    static boolean connectsTo(int blockState, int blockConnectionTypeId, BlockFace face, boolean pre1_12AbstractFence) {
+        int[] profiles = connectionProfiles;
+        if (profiles == null || blockState < 0 || blockState >= profiles.length) {
+            return false;
+        }
+
+        return BlockFaceConnections.connectsTo(profiles[blockState], blockConnectionTypeId, face, pre1_12AbstractFence);
+    }
+
+    static boolean occludes(int blockState) {
+        boolean[] occluding = occludingStates;
+        return occluding != null && blockState >= 0 && blockState < occluding.length && occluding[blockState];
     }
 
     public static int connect(UserConnection user, BlockPosition position, int blockState) {
-        ConnectionHandler handler = connectionHandlerMap.get(blockState);
-        return handler != null ? handler.connect(user, position, blockState) : blockState;
+        ConnectionHandler handler = getConnectionHandler(blockState);
+        return handler != null ? handler.connect(user, blockConnectionProvider.forUser(user), position, blockState) : blockState;
     }
 
-    public static ConnectionHandler getConnectionHandler(int blockstate) {
-        return connectionHandlerMap.get(blockstate);
+    public static @Nullable ConnectionHandler getConnectionHandler(int blockState) {
+        ConnectionHandler[] handlers = connectionHandlers;
+        return blockState >= 0 && blockState < handlers.length ? handlers[blockState] : null;
     }
 
     public static int getId(String key) {
@@ -262,6 +335,39 @@ public final class ConnectionData {
 
     public static Object2IntMap<String> getKeyToId() {
         return KEY_TO_ID;
+    }
+
+    private static final class ChunkUserBlockData implements UserBlockData {
+        private final UserBlockData storageData;
+        private final DataPalette[] palettes;
+        private final int chunkX;
+        private final int chunkZ;
+
+        private ChunkUserBlockData(Chunk chunk, UserBlockData storageData) {
+            this.storageData = storageData;
+            this.chunkX = chunk.getX();
+            this.chunkZ = chunk.getZ();
+
+            ChunkSection[] sections = chunk.getSections();
+            this.palettes = new DataPalette[sections.length];
+            for (int i = 0; i < sections.length; i++) {
+                if (sections[i] != null) {
+                    palettes[i] = sections[i].palette(PaletteType.BLOCKS);
+                }
+            }
+        }
+
+        @Override
+        public int getBlockData(int x, int y, int z) {
+            int sectionY = y >> 4;
+            if ((x >> 4) == chunkX && (z >> 4) == chunkZ && sectionY >= 0 && sectionY < palettes.length) {
+                DataPalette palette = palettes[sectionY];
+                if (palette != null) {
+                    return palette.idAt(ChunkSection.index(x & 0xF, y & 0xF, z & 0xF));
+                }
+            }
+            return storageData.getBlockData(x, y, z);
+        }
     }
 
     public static final class NeighbourUpdater {
@@ -280,6 +386,11 @@ public final class ConnectionData {
                 for (int chunkDeltaZ = -1; chunkDeltaZ <= 1; chunkDeltaZ++) {
                     int distance = Math.abs(chunkDeltaX) + Math.abs(chunkDeltaZ);
                     if (distance == 0) continue;
+
+                    // Only blocks with a connection handler are updated
+                    if (!blockConnectionProvider.hasConnectableBlocks(user, chunkX + chunkDeltaX, chunkSectionY, chunkZ + chunkDeltaZ)) {
+                        continue;
+                    }
 
                     int chunkMinX = (chunkX + chunkDeltaX) << 4;
                     int chunkMinZ = (chunkZ + chunkDeltaZ) << 4;
@@ -341,8 +452,7 @@ public final class ConnectionData {
                 return;
             }
 
-            BlockPosition pos = new BlockPosition(x, y, z);
-            int newBlockState = handler.connect(user, pos, blockState);
+            int newBlockState = handler.connect(user, userBlockData, new BlockPosition(x, y, z), blockState);
             if (blockState != newBlockState || !blockConnectionProvider.storesBlocks(user, null)) {
                 records.add(new BlockChangeRecord1_8(x & 0xF, y, z & 0xF, newBlockState));
                 updateBlockStorage(user, x, y, z, newBlockState);

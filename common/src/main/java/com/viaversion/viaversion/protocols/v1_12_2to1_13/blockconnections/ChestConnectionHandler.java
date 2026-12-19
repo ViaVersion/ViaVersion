@@ -20,6 +20,7 @@ package com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.BlockFace;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
+import com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections.providers.UserBlockData;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
@@ -32,23 +33,22 @@ class ChestConnectionHandler implements ConnectionHandler {
     private static final int[] CONNECTED_STATES = new int[32];
     private static final IntSet TRAPPED_CHESTS = new IntOpenHashSet();
 
-    static ConnectionData.ConnectorInitAction init() {
+    static void init() {
         Arrays.fill(CONNECTED_STATES, -1);
         final ChestConnectionHandler connectionHandler = new ChestConnectionHandler();
-        return blockData -> {
-            if (!blockData.getMinecraftKey().equals("minecraft:chest") && !blockData.getMinecraftKey().equals("minecraft:trapped_chest")) {
-                return;
-            }
+        final ConnectionData.ConnectorInitAction action = blockData -> {
             if (blockData.getValue("waterlogged").equals("true")) {
                 return;
             }
             CHEST_FACINGS.put(blockData.getSavedBlockStateId(), BlockFace.valueOf(blockData.getValue("facing").toUpperCase(Locale.ROOT)));
-            if (blockData.getMinecraftKey().equalsIgnoreCase("minecraft:trapped_chest")) {
+            if (blockData.getMinecraftKey().equals("minecraft:trapped_chest")) {
                 TRAPPED_CHESTS.add(blockData.getSavedBlockStateId());
             }
             CONNECTED_STATES[getStates(blockData)] = blockData.getSavedBlockStateId();
-            ConnectionData.connectionHandlerMap.put(blockData.getSavedBlockStateId(), connectionHandler);
+            ConnectionData.registerConnectionHandler(blockData.getSavedBlockStateId(), connectionHandler);
         };
+        ConnectionData.registerInitAction("minecraft:chest", action);
+        ConnectionData.registerInitAction("minecraft:trapped_chest", action);
     }
 
     private static Byte getStates(WrappedBlockData blockData) {
@@ -62,7 +62,7 @@ class ChestConnectionHandler implements ConnectionHandler {
     }
 
     @Override
-    public int connect(UserConnection user, BlockPosition position, int blockState) {
+    public int connect(UserConnection user, UserBlockData blockData, BlockPosition position, int blockState) {
         BlockFace facing = CHEST_FACINGS.get(blockState);
         byte states = 0;
         states |= (facing.ordinal() << 2);
@@ -73,13 +73,13 @@ class ChestConnectionHandler implements ConnectionHandler {
         }
 
         int relative;
-        if (CHEST_FACINGS.containsKey(relative = getBlockData(user, position.getRelative(BlockFace.NORTH))) && trapped == TRAPPED_CHESTS.contains(relative)) {
+        if (CHEST_FACINGS.containsKey(relative = getBlockData(user, blockData, position.getRelative(BlockFace.NORTH))) && trapped == TRAPPED_CHESTS.contains(relative)) {
             states |= facing == BlockFace.WEST ? 1 : 2;
-        } else if (CHEST_FACINGS.containsKey(relative = getBlockData(user, position.getRelative(BlockFace.SOUTH))) && trapped == TRAPPED_CHESTS.contains(relative)) {
+        } else if (CHEST_FACINGS.containsKey(relative = getBlockData(user, blockData, position.getRelative(BlockFace.SOUTH))) && trapped == TRAPPED_CHESTS.contains(relative)) {
             states |= facing == BlockFace.EAST ? 1 : 2;
-        } else if (CHEST_FACINGS.containsKey(relative = getBlockData(user, position.getRelative(BlockFace.WEST))) && trapped == TRAPPED_CHESTS.contains(relative)) {
+        } else if (CHEST_FACINGS.containsKey(relative = getBlockData(user, blockData, position.getRelative(BlockFace.WEST))) && trapped == TRAPPED_CHESTS.contains(relative)) {
             states |= facing == BlockFace.NORTH ? 2 : 1;
-        } else if (CHEST_FACINGS.containsKey(relative = getBlockData(user, position.getRelative(BlockFace.EAST))) && trapped == TRAPPED_CHESTS.contains(relative)) {
+        } else if (CHEST_FACINGS.containsKey(relative = getBlockData(user, blockData, position.getRelative(BlockFace.EAST))) && trapped == TRAPPED_CHESTS.contains(relative)) {
             states |= facing == BlockFace.SOUTH ? 2 : 1;
         }
 

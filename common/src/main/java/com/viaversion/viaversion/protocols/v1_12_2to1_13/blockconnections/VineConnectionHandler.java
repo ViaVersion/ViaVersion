@@ -20,42 +20,41 @@ package com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.BlockFace;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
+import com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections.providers.UserBlockData;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
 
 class VineConnectionHandler implements ConnectionHandler {
     private static final IntSet VINES = new IntOpenHashSet();
 
-    static ConnectionData.ConnectorInitAction init() {
+    static void init() {
         final VineConnectionHandler connectionHandler = new VineConnectionHandler();
-        return blockData -> {
-            if (!blockData.getMinecraftKey().equals("minecraft:vine")) return;
-
+        ConnectionData.registerInitAction("minecraft:vine", blockData -> {
             VINES.add(blockData.getSavedBlockStateId());
-            ConnectionData.connectionHandlerMap.put(blockData.getSavedBlockStateId(), connectionHandler);
-        };
+            ConnectionData.registerConnectionHandler(blockData.getSavedBlockStateId(), connectionHandler);
+        });
     }
 
     @Override
-    public int connect(UserConnection user, BlockPosition position, int blockState) {
-        if (isAttachedToBlock(user, position)) return blockState;
+    public int connect(UserConnection user, UserBlockData blockData, BlockPosition position, int blockState) {
+        if (isAttachedToBlock(blockData, position)) return blockState;
 
         BlockPosition upperPos = position.getRelative(BlockFace.TOP);
-        int upperBlock = getBlockData(user, upperPos);
-        if (VINES.contains(upperBlock) && isAttachedToBlock(user, upperPos)) return blockState;
+        int upperBlock = blockData.getBlockData(upperPos.x(), upperPos.y(), upperPos.z());
+        if (VINES.contains(upperBlock) && isAttachedToBlock(blockData, upperPos)) return blockState;
 
         // Map to air if not attached to block, and upper block is also not a vine attached to a block
         return 0;
     }
 
-    private boolean isAttachedToBlock(UserConnection user, BlockPosition position) {
-        return isAttachedToBlock(user, position, BlockFace.EAST)
-            || isAttachedToBlock(user, position, BlockFace.WEST)
-            || isAttachedToBlock(user, position, BlockFace.NORTH)
-            || isAttachedToBlock(user, position, BlockFace.SOUTH);
+    private static boolean isAttachedToBlock(UserBlockData blockData, BlockPosition position) {
+        return isAttachedToBlock(blockData, position, BlockFace.EAST)
+            || isAttachedToBlock(blockData, position, BlockFace.WEST)
+            || isAttachedToBlock(blockData, position, BlockFace.NORTH)
+            || isAttachedToBlock(blockData, position, BlockFace.SOUTH);
     }
 
-    private boolean isAttachedToBlock(UserConnection user, BlockPosition position, BlockFace blockFace) {
-        return ConnectionData.OCCLUDING_STATES.contains(getBlockData(user, position.getRelative(blockFace)));
+    private static boolean isAttachedToBlock(UserBlockData blockData, BlockPosition position, BlockFace blockFace) {
+        return ConnectionData.occludes(blockData.getBlockData(position.x() + blockFace.modX(), position.y(), position.z() + blockFace.modZ()));
     }
 }

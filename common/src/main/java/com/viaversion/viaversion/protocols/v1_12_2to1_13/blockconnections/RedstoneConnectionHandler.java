@@ -20,30 +20,28 @@ package com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.BlockFace;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
-import it.unimi.dsi.fastutil.ints.Int2IntMap;
-import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
-import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
-import it.unimi.dsi.fastutil.ints.IntSet;
+import com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections.providers.UserBlockData;
+import java.util.Arrays;
 
 public class RedstoneConnectionHandler implements ConnectionHandler {
-    private static final IntSet REDSTONE = new IntOpenHashSet();
-    private static final Int2IntMap CONNECTED_BLOCK_STATES = new Int2IntOpenHashMap(1296);
-    private static final Int2IntMap POWER_MAPPINGS = new Int2IntOpenHashMap(1296);
-    private static final int BLOCK_CONNECTION_TYPE_ID = BlockData.connectionTypeId("redstone");
+    private static final int[] CONNECTED_BLOCK_STATES = new int[4096];
+    private static final int BLOCK_CONNECTION_TYPE_ID = BlockFaceConnections.connectionTypeId("redstone");
+    private static boolean[] redstone;
+    private static int[] powerMappings;
 
-    static ConnectionData.ConnectorInitAction init() {
+    static void init() {
+        redstone = new boolean[ConnectionData.blockStateCount()];
+        powerMappings = new int[ConnectionData.blockStateCount()];
+        Arrays.fill(CONNECTED_BLOCK_STATES, -1);
+
         final RedstoneConnectionHandler connectionHandler = new RedstoneConnectionHandler();
-        final String redstoneKey = "minecraft:redstone_wire";
-        return blockData -> {
-            if (!redstoneKey.equals(blockData.getMinecraftKey())) {
-                return;
-            }
-
-            REDSTONE.add(blockData.getSavedBlockStateId());
-            ConnectionData.connectionHandlerMap.put(blockData.getSavedBlockStateId(), connectionHandler);
-            CONNECTED_BLOCK_STATES.put(getStates(blockData), blockData.getSavedBlockStateId());
-            POWER_MAPPINGS.put(blockData.getSavedBlockStateId(), Integer.parseInt(blockData.getValue("power")));
-        };
+        ConnectionData.registerInitAction("minecraft:redstone_wire", blockData -> {
+            int id = blockData.getSavedBlockStateId();
+            redstone[id] = true;
+            ConnectionData.registerConnectionHandler(id, connectionHandler);
+            CONNECTED_BLOCK_STATES[getStates(blockData)] = id;
+            powerMappings[id] = Integer.parseInt(blockData.getValue("power"));
+        });
     }
 
     private static short getStates(WrappedBlockData data) {
@@ -65,35 +63,39 @@ public class RedstoneConnectionHandler implements ConnectionHandler {
     }
 
     @Override
-    public int connect(UserConnection user, BlockPosition position, int blockState) {
-        short b = 0;
-        b |= connects(user, position, BlockFace.EAST);
-        b |= connects(user, position, BlockFace.NORTH) << 2;
-        b |= connects(user, position, BlockFace.SOUTH) << 4;
-        b |= connects(user, position, BlockFace.WEST) << 6;
-        b |= POWER_MAPPINGS.get(blockState) << 8;
-        return CONNECTED_BLOCK_STATES.getOrDefault(b, blockState);
+    public int connect(UserConnection user, UserBlockData blockData, BlockPosition position, int blockState) {
+        int b = connects(blockData, position, BlockFace.EAST)
+            | connects(blockData, position, BlockFace.NORTH) << 2
+            | connects(blockData, position, BlockFace.SOUTH) << 4
+            | connects(blockData, position, BlockFace.WEST) << 6
+            | powerMappings[blockState] << 8;
+        int connectedState = CONNECTED_BLOCK_STATES[b];
+        return connectedState != -1 ? connectedState : blockState;
     }
 
-    private int connects(UserConnection user, BlockPosition position, BlockFace side) {
+    private int connects(UserBlockData blockData, BlockPosition position, BlockFace side) {
         final BlockPosition relative = position.getRelative(side);
-        int blockState = getBlockData(user, relative);
+        int blockState = blockData.getBlockData(relative.x(), relative.y(), relative.z());
         if (connects(side, blockState)) {
             return 1; //side
         }
-        int up = getBlockData(user, relative.getRelative(BlockFace.TOP));
-        if (REDSTONE.contains(up) && !ConnectionData.OCCLUDING_STATES.contains(getBlockData(user, position.getRelative(BlockFace.TOP)))) {
+        int up = blockData.getBlockData(relative.x(), relative.y() + 1, relative.z());
+        if (isRedstone(up) && !ConnectionData.occludes(blockData.getBlockData(position.x(), position.y() + 1, position.z()))) {
             return 2; //"up"
         }
-        int down = getBlockData(user, relative.getRelative(BlockFace.BOTTOM));
-        if (REDSTONE.contains(down) && !ConnectionData.OCCLUDING_STATES.contains(getBlockData(user, relative))) {
+        int down = blockData.getBlockData(relative.x(), relative.y() - 1, relative.z());
+        if (isRedstone(down) && !ConnectionData.occludes(blockState)) {
             return 1; //side
         }
         return 0; //none
     }
 
     private boolean connects(BlockFace side, int blockState) {
-        final BlockData blockData = ConnectionData.blockConnectionData.get(blockState);
-        return blockData != null && blockData.connectsTo(BLOCK_CONNECTION_TYPE_ID, side.opposite(), false);
+        return ConnectionData.connectsTo(blockState, BLOCK_CONNECTION_TYPE_ID, side.opposite(), false);
+    }
+
+    private static boolean isRedstone(int blockState) {
+        boolean[] wires = redstone;
+        return blockState >= 0 && blockState < wires.length && wires[blockState];
     }
 }

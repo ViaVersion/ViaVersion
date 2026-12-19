@@ -26,6 +26,7 @@ import com.viaversion.viaversion.api.minecraft.BlockPosition;
 import com.viaversion.viaversion.protocols.v1_12_2to1_13.Protocol1_12_2To1_13;
 import com.viaversion.viaversion.protocols.v1_12_2to1_13.provider.BlockEntityProvider;
 import com.viaversion.viaversion.protocols.v1_12_2to1_13.storage.BlockStorage;
+import com.viaversion.viaversion.protocols.v1_12_2to1_13.storage.ProtocolStorables1_13;
 import com.viaversion.viaversion.util.ComponentUtil;
 
 public class BannerHandler implements BlockEntityProvider.BlockEntityHandler {
@@ -35,17 +36,25 @@ public class BannerHandler implements BlockEntityProvider.BlockEntityHandler {
     private static final int BANNER_START = 6854; // 16 each
     private static final int BANNER_STOP = 7109;
 
+    private final Protocol1_12_2To1_13 protocol;
+
+    public BannerHandler(final Protocol1_12_2To1_13 protocol) {
+        this.protocol = protocol;
+    }
+
     @Override
     public int transform(UserConnection user, CompoundTag tag) {
-        BlockStorage storage = user.get(BlockStorage.class);
+        ProtocolStorables1_13 storables = user.storables(protocol);
+        BlockStorage storage = storables.blockStorage();
         BlockPosition position = new BlockPosition(tag.getNumberTag("x").asInt(), tag.getNumberTag("y").asShort(), tag.getNumberTag("z").asInt());
 
-        if (!storage.contains(position)) {
+        BlockStorage.ReplacementData replacementData = storage.get(position);
+        if (replacementData == null) {
             Protocol1_12_2To1_13.LOGGER.warning("Received an banner color update packet, but there is no banner! O_o " + tag);
             return -1;
         }
 
-        int blockId = storage.get(position).getOriginal();
+        int blockId = replacementData.getOriginal();
 
         NumberTag base = tag.getNumberTag("Base");
         int color = base != null ? base.asInt() : 0;

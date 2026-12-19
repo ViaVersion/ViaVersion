@@ -20,6 +20,7 @@ package com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.BlockFace;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
+import com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections.providers.UserBlockData;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import java.util.Arrays;
@@ -38,29 +39,29 @@ public abstract class AbstractStempConnectionHandler implements ConnectionHandle
         Arrays.fill(stemps, this.baseStateId);
     }
 
-    ConnectionData.ConnectorInitAction getInitAction(final String blockId, final String toKey) {
-        final AbstractStempConnectionHandler handler = this;
-        return blockData -> {
-            if (blockData.getSavedBlockStateId() == baseStateId || blockId.equals(blockData.getMinecraftKey())) {
-                if (blockData.getSavedBlockStateId() != baseStateId) {
-                    handler.blockId.add(blockData.getSavedBlockStateId());
-                }
-                ConnectionData.connectionHandlerMap.put(blockData.getSavedBlockStateId(), handler);
+    void registerInitActions(final String stemKey, final String blockId, final String toKey) {
+        ConnectionData.registerInitAction(stemKey, blockData -> {
+            if (blockData.getSavedBlockStateId() == baseStateId) {
+                ConnectionData.registerConnectionHandler(baseStateId, this);
             }
-            if (blockData.getMinecraftKey().equals(toKey)) {
-                String facing = blockData.getValue("facing").toUpperCase(Locale.ROOT);
-                stemps[BlockFace.valueOf(facing).ordinal()] = blockData.getSavedBlockStateId();
-            }
-        };
+        });
+        ConnectionData.registerInitAction(blockId, blockData -> {
+            this.blockId.add(blockData.getSavedBlockStateId());
+            ConnectionData.registerConnectionHandler(blockData.getSavedBlockStateId(), this);
+        });
+        ConnectionData.registerInitAction(toKey, blockData -> {
+            String facing = blockData.getValue("facing").toUpperCase(Locale.ROOT);
+            stemps[BlockFace.valueOf(facing).ordinal()] = blockData.getSavedBlockStateId();
+        });
     }
 
     @Override
-    public int connect(UserConnection user, BlockPosition position, int blockState) {
+    public int connect(UserConnection user, UserBlockData blockData, BlockPosition position, int blockState) {
         if (blockState != baseStateId) {
             return blockState;
         }
         for (BlockFace blockFace : BLOCK_FACES) {
-            if (blockId.contains(getBlockData(user, position.getRelative(blockFace)))) {
+            if (blockId.contains(getBlockData(user, blockData, position.getRelative(blockFace)))) {
                 return stemps[blockFace.ordinal()];
             }
         }

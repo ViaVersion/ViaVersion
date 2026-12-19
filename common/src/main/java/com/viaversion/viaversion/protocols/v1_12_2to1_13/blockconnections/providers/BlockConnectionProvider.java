@@ -19,6 +19,7 @@ package com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections.provi
 
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
+import com.viaversion.viaversion.api.minecraft.chunks.DataPalette;
 import com.viaversion.viaversion.api.platform.providers.Provider;
 import com.viaversion.viaversion.protocols.v1_12_2to1_13.Protocol1_12_2To1_13;
 import org.checkerframework.checker.nullness.qual.Nullable;
@@ -35,6 +36,33 @@ public abstract class BlockConnectionProvider implements Provider {
     }
 
     public void storeBlock(UserConnection connection, int x, int y, int z, int blockState) {
+    }
+
+    /**
+     * Stores a whole section's blocks. The palette is kept as-is, so it must no longer
+     * be modified by the caller except through this provider.
+     *
+     * @param connection    user connection
+     * @param chunkX        chunk x
+     * @param chunkSectionY chunk section y
+     * @param chunkZ        chunk z
+     * @param blocks        blocks of the section
+     */
+    public void storeSection(UserConnection connection, int chunkX, int chunkSectionY, int chunkZ, DataPalette blocks) {
+    }
+
+    /**
+     * Whether the given chunk section might contain blocks with a connection handler.
+     * Sections without any can be skipped entirely when connecting neighbors.
+     *
+     * @param connection    user connection
+     * @param chunkX        chunk x
+     * @param chunkSectionY chunk section y
+     * @param chunkZ        chunk z
+     * @return false if the section is known to hold no such blocks
+     */
+    public boolean hasConnectableBlocks(UserConnection connection, int chunkX, int chunkSectionY, int chunkZ) {
+        return true;
     }
 
     public void removeBlock(UserConnection connection, int x, int y, int z) {

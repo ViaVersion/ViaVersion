@@ -20,19 +20,17 @@ package com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.BlockFace;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
-import it.unimi.dsi.fastutil.ints.Int2IntMap;
-import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
-import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections.providers.UserBlockData;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 public class StairConnectionHandler implements ConnectionHandler {
-    private static final Int2ObjectMap<StairData> STAIR_DATA_MAP = new Int2ObjectOpenHashMap<>();
-    private static final Int2IntMap CONNECTED_BLOCKS = new Int2IntOpenHashMap();
+    private static final int[] CONNECTED_BLOCKS = new int[2048];
+    private static StairData[] stairData;
 
-    static ConnectionData.ConnectorInitAction init() {
+    static void init() {
         final List<String> baseStairs = Arrays.asList(
             "minecraft:oak_stairs",
             "minecraft:cobblestone_stairs",
@@ -53,8 +51,11 @@ public class StairConnectionHandler implements ConnectionHandler {
             "minecraft:dark_prismarine_stairs"
         );
 
+        stairData = new StairData[ConnectionData.blockStateCount()];
+        Arrays.fill(CONNECTED_BLOCKS, -1);
+
         final StairConnectionHandler connectionHandler = new StairConnectionHandler();
-        return blockData -> {
+        final ConnectionData.ConnectorInitAction action = blockData -> {
             int type = baseStairs.indexOf(blockData.getMinecraftKey());
             if (type == -1) return;
 
@@ -72,17 +73,20 @@ public class StairConnectionHandler implements ConnectionHandler {
                 }
             }
 
-            StairData stairData = new StairData(
+            StairData data = new StairData(
                 blockData.getValue("half").equals("bottom"),
                 shape, (byte) type,
                 BlockFace.valueOf(blockData.getValue("facing").toUpperCase(Locale.ROOT))
             );
 
-            STAIR_DATA_MAP.put(blockData.getSavedBlockStateId(), stairData);
-            CONNECTED_BLOCKS.put(getStates(stairData), blockData.getSavedBlockStateId());
+            stairData[blockData.getSavedBlockStateId()] = data;
+            CONNECTED_BLOCKS[getStates(data)] = blockData.getSavedBlockStateId();
 
-            ConnectionData.connectionHandlerMap.put(blockData.getSavedBlockStateId(), connectionHandler);
+            ConnectionData.registerConnectionHandler(blockData.getSavedBlockStateId(), connectionHandler);
         };
+        for (String key : baseStairs) {
+            ConnectionData.registerInitAction(key, action);
+        }
     }
 
     private static short getStates(StairData stairData) {
@@ -95,34 +99,44 @@ public class StairConnectionHandler implements ConnectionHandler {
     }
 
     @Override
-    public int connect(UserConnection user, BlockPosition position, int blockState) {
-        StairData stairData = STAIR_DATA_MAP.get(blockState);
-        if (stairData == null) return blockState;
+    public int connect(UserConnection user, UserBlockData blockData, BlockPosition position, int blockState) {
+        StairData stair = stairDataFor(blockState);
+        if (stair == null) return blockState;
 
         short s = 0;
-        if (stairData.bottom()) s |= 1;
-        s |= getShape(user, position, stairData) << 1;
-        s |= stairData.type() << 4;
-        s |= stairData.facing().ordinal() << 9;
+        if (stair.bottom()) s |= 1;
+        s |= getShape(blockData, position, stair) << 1;
+        s |= stair.type() << 4;
+        s |= stair.facing().ordinal() << 9;
 
-        return CONNECTED_BLOCKS.getOrDefault(s, blockState);
+        int connectedState = CONNECTED_BLOCKS[s];
+        return connectedState != -1 ? connectedState : blockState;
     }
 
-    private int getShape(UserConnection user, BlockPosition position, StairData stair) {
+    private static @Nullable StairData stairDataFor(int blockState) {
+        StairData[] stairs = stairData;
+        return stairs != null && blockState >= 0 && blockState < stairs.length ? stairs[blockState] : null;
+    }
+
+    private static @Nullable StairData stairDataFor(UserBlockData blockData, BlockPosition position) {
+        return stairDataFor(blockData.getBlockData(position.x(), position.y(), position.z()));
+    }
+
+    private int getShape(UserBlockData blockData, BlockPosition position, StairData stair) {
         BlockFace facing = stair.facing();
 
-        StairData relativeStair = STAIR_DATA_MAP.get(getBlockData(user, position.getRelative(facing)));
+        StairData relativeStair = stairDataFor(blockData, position.getRelative(facing));
         if (relativeStair != null && relativeStair.bottom() == stair.bottom()) {
             BlockFace facing2 = relativeStair.facing();
-            if (facing.axis() != facing2.axis() && checkOpposite(user, stair, position, facing2.opposite())) {
+            if (facing.axis() != facing2.axis() && checkOpposite(blockData, stair, position, facing2.opposite())) {
                 return facing2 == rotateAntiClockwise(facing) ? 3 : 4; // outer_left : outer_right
             }
         }
 
-        relativeStair = STAIR_DATA_MAP.get(getBlockData(user, position.getRelative(facing.opposite())));
+        relativeStair = stairDataFor(blockData, position.getRelative(facing.opposite()));
         if (relativeStair != null && relativeStair.bottom() == stair.bottom()) {
             BlockFace facing2 = relativeStair.facing();
-            if (facing.axis() != facing2.axis() && checkOpposite(user, stair, position, facing2)) {
+            if (facing.axis() != facing2.axis() && checkOpposite(blockData, stair, position, facing2)) {
                 return facing2 == rotateAntiClockwise(facing) ? 1 : 2; // inner_left : inner_right
             }
         }
@@ -130,8 +144,8 @@ public class StairConnectionHandler implements ConnectionHandler {
         return 0; // straight
     }
 
-    private boolean checkOpposite(UserConnection user, StairData stair, BlockPosition position, BlockFace face) {
-        StairData relativeStair = STAIR_DATA_MAP.get(getBlockData(user, position.getRelative(face)));
+    private boolean checkOpposite(UserBlockData blockData, StairData stair, BlockPosition position, BlockFace face) {
+        StairData relativeStair = stairDataFor(blockData, position.getRelative(face));
         return relativeStair == null || relativeStair.facing() != stair.facing() || relativeStair.bottom() != stair.bottom();
     }
 
