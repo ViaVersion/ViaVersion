@@ -259,6 +259,9 @@ public final class ConnectionData {
             String key = entry.getKey();
             int bracketIndex = key.indexOf('[');
             String identifier = Key.namespaced(bracketIndex == -1 ? key : key.substring(0, bracketIndex));
+            if (identifier.endsWith("_fence_gate")) {
+                profiles[entry.getIntValue()] |= BlockFaceConnections.FENCE_GATE_FLAG;
+            }
             List<ConnectorInitAction> actions = initActions.get(identifier);
             if (actions == null) {
                 continue;
