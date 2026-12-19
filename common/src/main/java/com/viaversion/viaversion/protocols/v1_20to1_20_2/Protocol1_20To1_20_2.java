@@ -281,10 +281,6 @@ public final class Protocol1_20To1_20_2 extends AbstractProtocol<ClientboundPack
         }
 
         final UserConnection connection = packetWrapper.user();
-        if (!connection.isActive()) {
-            return;
-        }
-
         final ProtocolStorables1_20_2 storables = connection.storables(this);
         final ConfigurationState configurationBridge = storables.configurationState();
         final BridgePhase phase = configurationBridge.bridgePhase();
