@@ -18,6 +18,7 @@
 package com.viaversion.viaversion.protocols.v1_12_2to1_13.rewriter;
 
 import com.viaversion.nbt.tag.CompoundTag;
+import com.viaversion.nbt.tag.NumberTag;
 import com.viaversion.nbt.tag.StringTag;
 import com.viaversion.viaversion.api.Via;
 import com.viaversion.viaversion.api.connection.UserConnection;
@@ -414,6 +415,8 @@ public class WorldPacketRewriter1_13 {
                     final String id = Key.namespaced(idTag.getValue());
                     if (id.equals("minecraft:noteblock") || id.equals("minecraft:flower_pot")) {
                         iterator.remove();
+                    } else if (id.equals("minecraft:chest") && isTrappedChest(chunk, tag)) {
+                        idTag.setValue("minecraft:trapped_chest");
                     }
                 }
             }
@@ -552,6 +555,25 @@ public class WorldPacketRewriter1_13 {
             }
         });
 
+    }
+
+    // Before 1.13 both chest types used the same block entity id.
+    private static boolean isTrappedChest(final Chunk chunk, final CompoundTag tag) {
+        final NumberTag x = tag.getNumberTag("x");
+        final NumberTag y = tag.getNumberTag("y");
+        final NumberTag z = tag.getNumberTag("z");
+        if (x == null || y == null || z == null || (x.asInt() >> 4) != chunk.getX() || (z.asInt() >> 4) != chunk.getZ()) {
+            return false;
+        }
+
+        final int sectionIndex = y.asInt() >>> 4;
+        if (sectionIndex >= chunk.getSections().length || chunk.getSections()[sectionIndex] == null) {
+            return false;
+        }
+
+        final DataPalette blocks = chunk.getSections()[sectionIndex].palette(PaletteType.BLOCKS);
+        final int state = blocks.idAt(x.asInt() & 15, y.asInt() & 15, z.asInt() & 15);
+        return state >= 5579 && state <= 5602; // 1.13 trapped chest states
     }
 
     private static float redstoneDustColor(float speed, float offset, boolean red) {
