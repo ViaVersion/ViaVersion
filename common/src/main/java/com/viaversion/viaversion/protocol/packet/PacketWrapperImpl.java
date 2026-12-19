@@ -349,7 +349,7 @@ public class PacketWrapperImpl implements PacketWrapper {
         final UserConnection connection = user();
         if (currentThread) {
             sendNow(protocol, skipCurrentPipeline);
-        } else if (!isChannelClosed()) {
+        } else {
             connection.getChannel().eventLoop().execute(() -> sendNow(protocol, skipCurrentPipeline));
         }
     }
@@ -403,6 +403,7 @@ public class PacketWrapperImpl implements PacketWrapper {
             if (isChannelClosed()) {
                 return user().getChannel().newFailedFuture(new ClosedChannelException());
             }
+
             final ByteBuf output;
             try {
                 output = constructPacket(protocolClass, true, Direction.CLIENTBOUND);
@@ -593,43 +594,33 @@ public class PacketWrapperImpl implements PacketWrapper {
     }
 
     private void sendToServer0(Class<? extends Protocol> protocol, boolean skipCurrentPipeline, boolean currentThread) throws InformativeException {
-        if (isCancelled() || isChannelClosed()) {
+        if (isCancelled()) {
             return;
         }
 
-        final UserConnection connection = user();
         if (currentThread) {
-            try {
-                final ByteBuf output = constructPacket(protocol, skipCurrentPipeline, Direction.SERVERBOUND);
-                connection.sendRawPacketToServer(output);
-            } catch (InformativeException e) {
-                throw e;
-            } catch (CancelException ignored) {
-            } catch (Exception e) {
-                if (!PipelineUtil.containsCause(e, CancelException.class)) {
-                    throw new InformativeException(e);
-                }
-            }
+            sendToServerNow(protocol, skipCurrentPipeline);
+        } else {
+            user().getChannel().eventLoop().execute(() -> sendToServerNow(protocol, skipCurrentPipeline));
+        }
+    }
+
+    private void sendToServerNow(final Class<? extends Protocol> protocol, final boolean skipCurrentPipeline) throws InformativeException {
+        if (isChannelClosed()) {
             return;
         }
 
-        connection.getChannel().eventLoop().execute(() -> {
-            if (isChannelClosed()) {
-                return;
+        try {
+            final ByteBuf output = constructPacket(protocol, skipCurrentPipeline, Direction.SERVERBOUND);
+            user().sendRawPacketToServer(output);
+        } catch (InformativeException e) {
+            throw e;
+        } catch (CancelException ignored) {
+        } catch (Exception e) {
+            if (!PipelineUtil.containsCause(e, CancelException.class)) {
+                throw new InformativeException(e);
             }
-
-            try {
-                final ByteBuf output = constructPacket(protocol, skipCurrentPipeline, Direction.SERVERBOUND);
-                connection.sendRawPacketToServer(output);
-            } catch (InformativeException e) {
-                throw e;
-            } catch (CancelException ignored) {
-            } catch (Exception e) {
-                if (!PipelineUtil.containsCause(e, CancelException.class)) {
-                    throw new InformativeException(e);
-                }
-            }
-        });
+        }
     }
 
     @Override
