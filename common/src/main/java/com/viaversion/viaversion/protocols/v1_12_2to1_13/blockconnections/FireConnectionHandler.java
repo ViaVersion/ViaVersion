@@ -35,11 +35,11 @@ public class FireConnectionHandler implements ConnectionHandler {
         "white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
         "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black"
     };
+    private static final int[] CONNECTED_BLOCKS = new int[32];
     private static final IntSet FLAMMABLE_BLOCKS = new IntOpenHashSet();
     private static final IntSet FLAMMABLE_BLOCKS_1_8 = new IntOpenHashSet();
 
     private static Support[] supports = new Support[0];
-    private final int[] connectedBlocks = new int[32];
 
     private enum Support {
         ALWAYS, ONLY_1_8, SINCE_1_9, BEFORE_1_11, SINCE_1_11
@@ -86,16 +86,11 @@ public class FireConnectionHandler implements ConnectionHandler {
             });
         }
 
-        // Each age has its own set of shapes. Updating a connection must not change the age.
-        FireConnectionHandler[] byAge = new FireConnectionHandler[16];
-        for (int age = 0; age < byAge.length; age++) {
-            byAge[age] = new FireConnectionHandler();
-        }
+        FireConnectionHandler connectionHandler = new FireConnectionHandler();
         ConnectionData.registerInitAction("minecraft:fire", blockData -> {
             int id = blockData.getSavedBlockStateId();
-            FireConnectionHandler handler = byAge[Integer.parseInt(blockData.getValue("age"))];
-            handler.connectedBlocks[getStates(blockData)] = id;
-            ConnectionData.registerConnectionHandler(id, handler);
+            CONNECTED_BLOCKS[getStates(blockData)] = id;
+            ConnectionData.registerConnectionHandler(id, connectionHandler);
         });
     }
 
@@ -153,7 +148,7 @@ public class FireConnectionHandler implements ConnectionHandler {
         IntSet flammable = version.olderThan(ProtocolVersion.v1_9) ? FLAMMABLE_BLOCKS_1_8 : FLAMMABLE_BLOCKS;
         int below = blockData.getBlockData(position.x(), position.y() - 1, position.z());
         if (hasSolidTop(version, below) || flammable.contains(below)) {
-            return connectedBlocks[0];
+            return CONNECTED_BLOCKS[0];
         }
 
         byte states = 0;
@@ -162,6 +157,6 @@ public class FireConnectionHandler implements ConnectionHandler {
         if (flammable.contains(getBlockData(user, blockData, position.getRelative(BlockFace.SOUTH)))) states |= 4;
         if (flammable.contains(getBlockData(user, blockData, position.getRelative(BlockFace.TOP)))) states |= 8;
         if (flammable.contains(getBlockData(user, blockData, position.getRelative(BlockFace.WEST)))) states |= 16;
-        return connectedBlocks[states];
+        return CONNECTED_BLOCKS[states];
     }
 }
