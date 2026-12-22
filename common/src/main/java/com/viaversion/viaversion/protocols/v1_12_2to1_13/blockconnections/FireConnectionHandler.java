@@ -20,11 +20,13 @@ package com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.BlockFace;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
+import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections.providers.UserBlockData;
 import com.viaversion.viaversion.util.Key;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 public class FireConnectionHandler implements ConnectionHandler {
@@ -35,6 +37,13 @@ public class FireConnectionHandler implements ConnectionHandler {
     };
     private static final int[] CONNECTED_BLOCKS = new int[32];
     private static final IntSet FLAMMABLE_BLOCKS = new IntOpenHashSet();
+    private static final IntSet FLAMMABLE_BLOCKS_1_8 = new IntOpenHashSet();
+
+    private static Support[] supports = new Support[0];
+
+    private enum Support {
+        ALWAYS, ONLY_1_8, SINCE_1_9, BEFORE_1_11, SINCE_1_11
+    }
 
     private static void addWoodTypes(Set<String> set, String suffix) {
         for (String woodType : WOOD_TYPES) {
@@ -49,24 +58,32 @@ public class FireConnectionHandler implements ConnectionHandler {
     }
 
     static void init() {
-        Set<String> flammabeIds = new HashSet<>();
-        flammabeIds.add("minecraft:tnt");
-        flammabeIds.add("minecraft:vine");
-        flammabeIds.add("minecraft:bookshelf");
-        flammabeIds.add("minecraft:hay_block");
-        flammabeIds.add("minecraft:deadbush");
-        addWoodTypes(flammabeIds, "_slab");
-        addWoodTypes(flammabeIds, "_log");
-        addWoodTypes(flammabeIds, "_planks");
-        addWoodTypes(flammabeIds, "_leaves");
-        addWoodTypes(flammabeIds, "_fence");
-        addWoodTypes(flammabeIds, "_fence_gate");
-        addWoodTypes(flammabeIds, "_stairs");
-        addColorTypes(flammabeIds, "_wool");
-        addColorTypes(flammabeIds, "_carpet");
+        supports = new Support[ConnectionData.blockStateCount()];
+        Set<String> flammableIds = new HashSet<>(List.of(
+            "minecraft:tnt", "minecraft:vine", "minecraft:bookshelf", "minecraft:hay_block", "minecraft:coal_block",
+            "minecraft:dead_bush", "minecraft:grass", "minecraft:fern", "minecraft:tall_grass", "minecraft:large_fern",
+            "minecraft:dandelion", "minecraft:poppy", "minecraft:blue_orchid", "minecraft:allium", "minecraft:azure_bluet",
+            "minecraft:red_tulip", "minecraft:orange_tulip", "minecraft:white_tulip", "minecraft:pink_tulip",
+            "minecraft:oxeye_daisy", "minecraft:sunflower", "minecraft:lilac", "minecraft:rose_bush", "minecraft:peony"
+        ));
+        addWoodTypes(flammableIds, "_wood");
+        addWoodTypes(flammableIds, "_slab");
+        addWoodTypes(flammableIds, "_log");
+        addWoodTypes(flammableIds, "_planks");
+        addWoodTypes(flammableIds, "_leaves");
+        addWoodTypes(flammableIds, "_fence");
+        addWoodTypes(flammableIds, "_fence_gate");
+        addWoodTypes(flammableIds, "_stairs");
+        addColorTypes(flammableIds, "_wool");
+        addColorTypes(flammableIds, "_carpet");
 
-        for (String id : flammabeIds) {
-            ConnectionData.registerInitAction(id, blockData -> FLAMMABLE_BLOCKS.add(blockData.getSavedBlockStateId()));
+        for (String id : flammableIds) {
+            boolean flammableIn1_8 = !id.equals("minecraft:acacia_stairs") && !id.equals("minecraft:dark_oak_stairs");
+            ConnectionData.registerInitAction(id, blockData -> {
+                int state = blockData.getSavedBlockStateId();
+                FLAMMABLE_BLOCKS.add(state);
+                if (flammableIn1_8) FLAMMABLE_BLOCKS_1_8.add(state);
+            });
         }
 
         FireConnectionHandler connectionHandler = new FireConnectionHandler();
@@ -75,6 +92,43 @@ public class FireConnectionHandler implements ConnectionHandler {
             CONNECTED_BLOCKS[getStates(blockData)] = id;
             ConnectionData.registerConnectionHandler(id, connectionHandler);
         });
+    }
+
+    // A solid upper face is not quite the same as an occluding block.
+    static void registerSupport(String identifier, String key, int id) {
+        supports[id] = switch (identifier) {
+            case "minecraft:glowstone" -> null;
+            case "minecraft:hopper", "minecraft:redstone_block", "minecraft:observer" -> Support.ALWAYS;
+            case "minecraft:end_portal_frame" -> Support.ONLY_1_8;
+            case "minecraft:piston", "minecraft:sticky_piston" ->
+                key.contains("extended=false") || key.contains("facing=down") ? Support.SINCE_1_9 : null;
+            case "minecraft:piston_head" -> key.contains("facing=up") ? Support.SINCE_1_9 : null;
+            case "minecraft:snow" -> switch (key) {
+                case "snow[layers=7]" -> Support.BEFORE_1_11;
+                case "snow[layers=8]" -> Support.SINCE_1_11;
+                default -> null;
+            };
+            default -> ConnectionData.occludes(id)
+                || (identifier.endsWith("_slab") && key.contains("type=top"))
+                || (identifier.endsWith("_stairs") && key.contains("half=top")) ? Support.ALWAYS : null;
+        };
+    }
+
+    static boolean needsStorage(int id) {
+        return id >= 0 && id < supports.length && (supports[id] != null || FLAMMABLE_BLOCKS.contains(id));
+    }
+
+    private static boolean hasSolidTop(ProtocolVersion version, int id) {
+        if (id < 0 || id >= supports.length) return false;
+        Support support = supports[id];
+        if (support == null) return false;
+        return switch (support) {
+            case ALWAYS -> true;
+            case ONLY_1_8 -> version.olderThan(ProtocolVersion.v1_9);
+            case SINCE_1_9 -> version.newerThanOrEqualTo(ProtocolVersion.v1_9);
+            case BEFORE_1_11 -> version.olderThan(ProtocolVersion.v1_11);
+            case SINCE_1_11 -> version.newerThanOrEqualTo(ProtocolVersion.v1_11);
+        };
     }
 
     private static byte getStates(WrappedBlockData blockData) {
@@ -89,12 +143,20 @@ public class FireConnectionHandler implements ConnectionHandler {
 
     @Override
     public int connect(UserConnection user, UserBlockData blockData, BlockPosition position, int blockState) {
+        // Legacy fire only attaches to adjacent blocks when it cannot burn on the ground.
+        ProtocolVersion version = user.getProtocolInfo().serverProtocolVersion();
+        IntSet flammable = version.olderThan(ProtocolVersion.v1_9) ? FLAMMABLE_BLOCKS_1_8 : FLAMMABLE_BLOCKS;
+        int below = blockData.getBlockData(position.x(), position.y() - 1, position.z());
+        if (hasSolidTop(version, below) || flammable.contains(below)) {
+            return CONNECTED_BLOCKS[0];
+        }
+
         byte states = 0;
-        if (FLAMMABLE_BLOCKS.contains(getBlockData(user, blockData, position.getRelative(BlockFace.EAST)))) states |= 1;
-        if (FLAMMABLE_BLOCKS.contains(getBlockData(user, blockData, position.getRelative(BlockFace.NORTH)))) states |= 2;
-        if (FLAMMABLE_BLOCKS.contains(getBlockData(user, blockData, position.getRelative(BlockFace.SOUTH)))) states |= 4;
-        if (FLAMMABLE_BLOCKS.contains(getBlockData(user, blockData, position.getRelative(BlockFace.TOP)))) states |= 8;
-        if (FLAMMABLE_BLOCKS.contains(getBlockData(user, blockData, position.getRelative(BlockFace.WEST)))) states |= 16;
+        if (flammable.contains(getBlockData(user, blockData, position.getRelative(BlockFace.EAST)))) states |= 1;
+        if (flammable.contains(getBlockData(user, blockData, position.getRelative(BlockFace.NORTH)))) states |= 2;
+        if (flammable.contains(getBlockData(user, blockData, position.getRelative(BlockFace.SOUTH)))) states |= 4;
+        if (flammable.contains(getBlockData(user, blockData, position.getRelative(BlockFace.TOP)))) states |= 8;
+        if (flammable.contains(getBlockData(user, blockData, position.getRelative(BlockFace.WEST)))) states |= 16;
         return CONNECTED_BLOCKS[states];
     }
 }

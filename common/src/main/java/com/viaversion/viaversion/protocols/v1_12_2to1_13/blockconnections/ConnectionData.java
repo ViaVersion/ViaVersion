@@ -259,6 +259,7 @@ public final class ConnectionData {
             String key = entry.getKey();
             int bracketIndex = key.indexOf('[');
             String identifier = Key.namespaced(bracketIndex == -1 ? key : key.substring(0, bracketIndex));
+            FireConnectionHandler.registerSupport(identifier, key, entry.getIntValue());
             List<ConnectorInitAction> actions = initActions.get(identifier);
             if (actions == null) {
                 continue;
@@ -292,7 +293,8 @@ public final class ConnectionData {
     public static boolean isWelcome(int blockState) {
         int[] profiles = connectionProfiles;
         return (profiles != null && blockState >= 0 && blockState < profiles.length && profiles[blockState] != 0)
-            || getConnectionHandler(blockState) != null;
+            || getConnectionHandler(blockState) != null
+            || FireConnectionHandler.needsStorage(blockState);
     }
 
     public static boolean connects(int blockState) {
