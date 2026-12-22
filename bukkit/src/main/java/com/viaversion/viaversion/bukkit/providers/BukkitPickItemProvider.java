@@ -35,7 +35,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Banner;
 import org.bukkit.block.Block;
-import org.bukkit.block.BlockState;
+import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.type.TechnicalPiston;
 import org.bukkit.entity.Boat;
 import org.bukkit.entity.Entity;
@@ -43,7 +43,6 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.ItemFrame;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
-import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemFactory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
@@ -321,12 +320,9 @@ public class BukkitPickItemProvider extends PickItemProvider {
         ItemStack apply(final Block block, final boolean includeData);
 
         static BlockToItem build() {
-            final ProtocolVersion version = Via.getAPI().getServerVersion().lowestSupportedProtocolVersion();
-            // Spawners had no pick item before 1.19.4
-            final boolean pickSpawner = version.newerThanOrEqualTo(ProtocolVersion.v1_19_4);
             if (PaperViaInjector.hasMethod("org.bukkit.block.data.BlockData", "getPlacementMaterial")) {
                 return (block, includeData) -> {
-                    final String cloneItem = cloneItem(block, pickSpawner);
+                    final String cloneItem = cloneItem(block);
                     final Material type = cloneItem != null ? Material.getMaterial(cloneItem) : block.getBlockData().getPlacementMaterial();
                     if (type == null) {
                         return null;
@@ -341,18 +337,15 @@ public class BukkitPickItemProvider extends PickItemProvider {
                 };
             }
 
+            final ProtocolVersion version = Via.getAPI().getServerVersion().lowestSupportedProtocolVersion();
             if (version.equalTo(ProtocolVersion.v1_8)) {
                 final LegacyBlockToItem legacy = LegacyBlockToItem.getInstance();
-                if (legacy == null) {
-                    return (block, includeData) -> null;
-                }
-                // Spawners had no pick item
-                return (block, includeData) -> block.getType().name().equals("MOB_SPAWNER") ? null : legacy.blockToItem(block);
+                return legacy != null ? (block, includeData) -> legacy.blockToItem(block) : (b, i) -> null;
             } else if (PaperViaInjector.hasMethod(Material.class, "isItem")) {
                 return (block, includeData) -> {
                     Material type = block.getType();
                     if (version.newerThanOrEqualTo(ProtocolVersion.v1_13)) {
-                        final String cloneItem = cloneItem(block, pickSpawner);
+                        final String cloneItem = cloneItem(block);
                         if (cloneItem != null) {
                             type = Material.getMaterial(cloneItem);
                         } else if (!type.isItem()) {
@@ -363,31 +356,19 @@ public class BukkitPickItemProvider extends PickItemProvider {
                         final String name = type.name();
                         if (name.equals("SIGN_POST") || name.equals("WALL_SIGN")) {
                             type = Material.getMaterial("SIGN");
+                        } else if (name.startsWith("HUGE_MUSHROOM_")) {
+                            type = Material.getMaterial(name.equals("HUGE_MUSHROOM_1") ? "BROWN_MUSHROOM" : "RED_MUSHROOM");
                         } else if (name.equals("STANDING_BANNER") || name.equals("WALL_BANNER")) {
                             final ItemStack item = new ItemStack(Material.getMaterial("BANNER"), 1, ((Banner) block.getState()).getBaseColor().getDyeData());
                             addBannerPatterns(block, item);
                             return item;
-                        } else if (name.equals("MOB_SPAWNER")) {
-                            return null;
                         }
                     }
                     if (type == null || !type.isItem()) {
                         return null;
                     }
                     if (version.olderThan(ProtocolVersion.v1_13)) {
-                        // The block data also holds facing, growth or power; use the damage the block drops with instead
-                        short damage = block.getData();
-                        if (type.getNewData(block.getData()) instanceof Directional) {
-                            damage = 0;
-                        } else {
-                            for (final ItemStack drop : block.getDrops()) {
-                                if (drop.getType() == type) {
-                                    damage = drop.getDurability();
-                                    break;
-                                }
-                            }
-                        }
-                        return new ItemStack(type, 1, damage);
+                        return new ItemStack(type, 1, legacyDamage(block, type));
                     }
 
                     final ItemStack item = new ItemStack(type);
@@ -402,8 +383,39 @@ public class BukkitPickItemProvider extends PickItemProvider {
             }
         }
 
-        // Vanilla's getCloneItemStack overrides, and items placing more than one block (Block#asItem); empty for no item
-        private static @Nullable String cloneItem(final Block block, final boolean pickSpawner) {
+        // The block data also holds facing, growth or power, the picked item only the variant
+        private static short legacyDamage(final Block block, final Material type) {
+            final byte data = block.getData();
+            switch (block.getType().name()) {
+                case "DIRT", "LONG_GRASS", "MONSTER_EGGS", "STAINED_GLASS", "STAINED_GLASS_PANE" -> {
+                    return data;
+                }
+                case "LEAVES", "LEAVES_2" -> {
+                    return (short) (data & 3);
+                }
+                case "DOUBLE_PLANT" -> {
+                    if ((data & 8) == 0) {
+                        return data;
+                    }
+                    // Only the lower half holds the variant
+                    final Block lower = block.getRelative(BlockFace.DOWN);
+                    return lower.getType() == block.getType() ? lower.getData() : 0;
+                }
+            }
+            if (type.getNewData(data) instanceof Directional) {
+                return 0;
+            }
+            // Every other variant is the damage the block drops with
+            for (final ItemStack drop : block.getDrops()) {
+                if (drop.getType() == type) {
+                    return drop.getDurability();
+                }
+            }
+            return 0;
+        }
+
+        // Vanilla's getCloneItemStack overrides, and items placing more than one block (Block#asItem)
+        private static @Nullable String cloneItem(final Block block) {
             final String name = block.getType().name();
             if (name.startsWith("POTTED_")) {
                 final String plant = name.substring("POTTED_".length());
@@ -412,17 +424,13 @@ public class BukkitPickItemProvider extends PickItemProvider {
                 return "CAKE";
             } else if (name.equals("PISTON_HEAD")) {
                 return ((TechnicalPiston) block.getBlockData()).getType() == TechnicalPiston.Type.STICKY ? "STICKY_PISTON" : "PISTON";
-            } else if (name.equals("SPAWNER") && !pickSpawner) {
-                return "";
             }
             return CLONE_ITEMS.get(name);
         }
 
         private static void addBlockState(final Block block, final ItemStack item) {
-            final BlockState state = block.getState();
-            // Older clients copied the block entity data they had, which never included container contents
-            if (!(state instanceof InventoryHolder) && item.getItemMeta() instanceof final BlockStateMeta blockStateMeta) {
-                blockStateMeta.setBlockState(state);
+            if (item.getItemMeta() instanceof final BlockStateMeta blockStateMeta) {
+                blockStateMeta.setBlockState(block.getState());
                 item.setItemMeta(blockStateMeta);
             }
         }
