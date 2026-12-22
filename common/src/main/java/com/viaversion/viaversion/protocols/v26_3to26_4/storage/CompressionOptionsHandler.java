@@ -39,6 +39,7 @@ public final class CompressionOptionsHandler extends ChannelDuplexHandler {
 
     public static final String NAME = "via-compression-options";
     private static final String ACKNOWLEDGEMENT_NAME = "via-compression-options-ack";
+    private static final Set<String> DECOMPRESSOR_NAMES = Set.of("decompress", "compression-decoder");
     private final Set<String> initialHandlers = new HashSet<>();
     private final byte compressionOption;
     private final int threshold;
@@ -132,7 +133,7 @@ public final class CompressionOptionsHandler extends ChannelDuplexHandler {
         }
 
         for (final String name : pipeline.names()) {
-            if (initialHandlers.contains(name)) {
+            if (initialHandlers.contains(name) || !DECOMPRESSOR_NAMES.contains(name)) {
                 continue;
             }
 
