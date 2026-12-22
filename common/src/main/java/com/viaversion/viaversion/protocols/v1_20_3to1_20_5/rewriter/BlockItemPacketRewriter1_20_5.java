@@ -885,11 +885,10 @@ public final class BlockItemPacketRewriter1_20_5 extends ItemRewriter<Clientboun
         } else {
             final String tagKey = identifier.substring(1);
             final ProtocolStorables1_20_5 storables = connection.storables(protocol);
-            if (!storables.tagKeys().isValidIdentifier(tagKey)) {
+            holders = storables.tagKeys().blockTag(tagKey);
+            if (holders == null) {
                 return null;
             }
-
-            holders = HolderSet.of(tagKey);
         }
 
         final int propertiesEndIndex = propertiesStartIndex != -1 ? rawPredicate.indexOf(']', propertiesStartIndex) : -1;

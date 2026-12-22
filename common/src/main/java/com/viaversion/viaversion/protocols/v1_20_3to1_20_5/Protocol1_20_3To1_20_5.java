@@ -85,7 +85,7 @@ public final class Protocol1_20_3To1_20_5 extends AbstractProtocol<ClientboundPa
             super.handleGeneric(wrapper);
             wrapper.resetReader();
             final ProtocolStorables1_20_5 storables = wrapper.user().storables(Protocol1_20_3To1_20_5.this);
-            storables.setTagKeys(new TagKeys(wrapper));
+            storables.setTagKeys(new TagKeys(wrapper, storables.tagKeys()));
         }
     };
     private final ComponentRewriter1_20_5<ClientboundPacket1_20_3> componentRewriter = new ComponentRewriter1_20_5<>(this, VersionedTypes.V1_20_5.structuredData);
