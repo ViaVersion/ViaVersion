@@ -18,6 +18,7 @@
 package com.viaversion.viaversion.protocols.v1_20_3to1_20_5.storage;
 
 import com.viaversion.viaversion.connection.ProtocolStorablesBase;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 public final class ProtocolStorables1_20_5 extends ProtocolStorablesBase {
 
@@ -25,7 +26,7 @@ public final class ProtocolStorables1_20_5 extends ProtocolStorablesBase {
     private AcknowledgedMessagesStorage acknowledgedMessages = new AcknowledgedMessagesStorage();
     private ScoreboardTeamStorage scoreboardTeams = new ScoreboardTeamStorage();
     private BannerPatternStorage bannerPatterns;
-    private TagKeys tagKeys;
+    private BlockTags blockTags;
 
     public AcknowledgedMessagesStorage acknowledgedMessages() {
         return acknowledgedMessages;
@@ -56,11 +57,11 @@ public final class ProtocolStorables1_20_5 extends ProtocolStorablesBase {
         this.bannerPatterns = bannerPatterns;
     }
 
-    public TagKeys tagKeys() {
-        return tagKeys;
+    public @Nullable BlockTags blockTags() {
+        return blockTags;
     }
 
-    public void setTagKeys(final TagKeys tagKeys) {
-        this.tagKeys = tagKeys;
+    public void setBlockTags(final BlockTags blockTags) {
+        this.blockTags = blockTags;
     }
 }
