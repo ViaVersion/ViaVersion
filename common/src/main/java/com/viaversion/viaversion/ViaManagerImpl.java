@@ -183,7 +183,7 @@ public class ViaManagerImpl implements ViaManager {
         loader.load();
         // Common tasks
         mappingLoadingTask = Via.getPlatform().runRepeatingAsync(() -> {
-            if (protocolManager.checkForMappingCompletion() && mappingLoadingTask != null) {
+            if ((protocolManager.hasLoadedMappings() || protocolManager.checkForMappingCompletion()) && mappingLoadingTask != null) {
                 mappingLoadingTask.cancel();
                 mappingLoadingTask = null;
             }

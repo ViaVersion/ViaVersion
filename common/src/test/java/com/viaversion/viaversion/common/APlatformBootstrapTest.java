@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
 final class APlatformBootstrapTest {
 
     @Test
-    void platformLoads() throws InterruptedException {
+    void platformLoads() {
         PlatformTestLoader.ensureLoaded();
     }
 }

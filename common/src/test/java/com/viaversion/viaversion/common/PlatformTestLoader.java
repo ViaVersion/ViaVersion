@@ -30,7 +30,7 @@ final class PlatformTestLoader {
     private static boolean loaded;
     private static Throwable failure;
 
-    static synchronized void ensureLoaded() throws InterruptedException {
+    static synchronized void ensureLoaded() {
         if (loaded) {
             return;
         }
@@ -40,24 +40,26 @@ final class PlatformTestLoader {
 
         try {
             if (!Via.isLoaded()) {
-                ViaManagerImpl.initAndLoad(new TestPlatform(), new NoopInjector(), new ViaCommandHandler(false), ViaPlatformLoader.NOOP);
+                ViaManagerImpl.initAndLoad(new TestPlatform(), new NoopInjector(), new ViaCommandHandler(false), ViaPlatformLoader.NOOP, PlatformTestLoader::awaitMappings);
             }
-
-            while (!Via.getManager().getProtocolManager().checkForMappingCompletion(true)) {
-                Thread.sleep(100);
-            }
-
             loaded = true;
         } catch (final CompletionException e) {
             failure = e.getCause();
             throw new AssertionError("Async mapping loading failed", e.getCause());
-        } catch (final InterruptedException e) {
-            failure = e;
-            Thread.currentThread().interrupt();
-            throw e;
         } catch (final Throwable t) {
             failure = t;
             throw t;
+        }
+    }
+
+    private static void awaitMappings() {
+        while (!Via.getManager().getProtocolManager().checkForMappingCompletion(true)) {
+            try {
+                Thread.sleep(100);
+            } catch (final InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            }
         }
     }
 }

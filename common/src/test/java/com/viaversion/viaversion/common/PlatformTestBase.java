@@ -22,7 +22,7 @@ import org.junit.jupiter.api.BeforeAll;
 public abstract class PlatformTestBase {
 
     @BeforeAll
-    static void loadPlatform() throws InterruptedException {
+    static void loadPlatform() {
         PlatformTestLoader.ensureLoaded();
     }
 }

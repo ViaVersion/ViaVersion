@@ -138,7 +138,7 @@ public class ProtocolManagerImpl implements ProtocolManager {
     private final ReadWriteLock mappingLoaderLock = new ReentrantReadWriteLock();
     private Map<Class<? extends Protocol>, CompletableFuture<Void>> mappingLoaderFutures = new Reference2ObjectOpenHashMap<>();
     private ExecutorService mappingLoaderExecutor;
-    private boolean mappingsLoaded;
+    private volatile boolean mappingsLoaded;
 
     private ServerProtocolVersion serverProtocolVersion = new ServerProtocolVersionSingleton(ProtocolVersion.unknown);
     private int maxPathDeltaIncrease; // Only allow lowering path entries by default
@@ -520,7 +520,12 @@ public class ProtocolManagerImpl implements ProtocolManager {
 
     @Override
     public boolean checkForMappingCompletion(final boolean propagateErrors) {
-        mappingLoaderLock.readLock().lock();
+        if (mappingsLoaded) {
+            return false;
+        }
+
+        // Shutting down discards the futures that getMappingLoaderFuture reads
+        mappingLoaderLock.writeLock().lock();
         try {
             if (mappingsLoaded) {
                 return false;
@@ -539,7 +544,7 @@ public class ProtocolManagerImpl implements ProtocolManager {
             shutdownLoaderExecutor();
             return true;
         } finally {
-            mappingLoaderLock.readLock().unlock();
+            mappingLoaderLock.writeLock().unlock();
         }
     }
 
