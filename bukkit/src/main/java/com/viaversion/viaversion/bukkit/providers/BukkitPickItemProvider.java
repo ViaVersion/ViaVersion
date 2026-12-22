@@ -36,6 +36,8 @@ import org.bukkit.Material;
 import org.bukkit.block.Banner;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.block.BlockState;
+import org.bukkit.block.Skull;
 import org.bukkit.block.data.type.TechnicalPiston;
 import org.bukkit.entity.Boat;
 import org.bukkit.entity.Entity;
@@ -48,6 +50,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.BannerMeta;
 import org.bukkit.inventory.meta.BlockStateMeta;
+import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.material.Directional;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
@@ -60,6 +63,7 @@ public class BukkitPickItemProvider extends PickItemProvider {
     private static final Method GET_SPAWN_EGG_ITEMSTACK_METHOD;
     private static final boolean HAS_BOAT_TYPE = PaperViaInjector.hasMethod(Boat.class, "getBoatType");
     private static final boolean HAS_WOOD_TYPE = PaperViaInjector.hasMethod(Boat.class, "getWoodType");
+    private static final boolean HAS_OWNER_PROFILE = PaperViaInjector.hasMethod(Skull.class, "getOwnerProfile");
     // Entity type names (old and new) to the item vanilla picks, then its pre-1.13 name
     private static final Map<String, String[]> ENTITY_ITEMS = new HashMap<>();
     private static final Map<String, String> CLONE_ITEMS = new HashMap<>();
@@ -429,9 +433,13 @@ public class BukkitPickItemProvider extends PickItemProvider {
         }
 
         private static void addBlockState(final Block block, final ItemStack item) {
+            final BlockState state = block.getState();
             if (item.getItemMeta() instanceof final BlockStateMeta blockStateMeta) {
-                blockStateMeta.setBlockState(block.getState());
+                blockStateMeta.setBlockState(state);
                 item.setItemMeta(blockStateMeta);
+            } else if (HAS_OWNER_PROFILE && state instanceof final Skull skull && item.getItemMeta() instanceof final SkullMeta skullMeta) {
+                skullMeta.setOwnerProfile(skull.getOwnerProfile());
+                item.setItemMeta(skullMeta);
             }
         }
 
