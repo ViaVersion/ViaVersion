@@ -138,7 +138,7 @@ public class ProtocolManagerImpl implements ProtocolManager {
     private final ReadWriteLock mappingLoaderLock = new ReentrantReadWriteLock();
     private Map<Class<? extends Protocol>, CompletableFuture<Void>> mappingLoaderFutures = new Reference2ObjectOpenHashMap<>();
     private ExecutorService mappingLoaderExecutor;
-    private boolean mappingsLoaded;
+    private volatile boolean mappingsLoaded;
 
     private ServerProtocolVersion serverProtocolVersion = new ServerProtocolVersionSingleton(ProtocolVersion.unknown);
     private int maxPathDeltaIncrease; // Only allow lowering path entries by default
@@ -520,7 +520,7 @@ public class ProtocolManagerImpl implements ProtocolManager {
 
     @Override
     public boolean checkForMappingCompletion(final boolean propagateErrors) {
-        mappingLoaderLock.readLock().lock();
+        mappingLoaderLock.writeLock().lock();
         try {
             if (mappingsLoaded) {
                 return false;
@@ -539,7 +539,7 @@ public class ProtocolManagerImpl implements ProtocolManager {
             shutdownLoaderExecutor();
             return true;
         } finally {
-            mappingLoaderLock.readLock().unlock();
+            mappingLoaderLock.writeLock().unlock();
         }
     }
 
@@ -605,7 +605,6 @@ public class ProtocolManagerImpl implements ProtocolManager {
 
         // If this log message is missing, something is wrong
         Via.getPlatform().getLogger().info("Finished mapping loading, shutting down loader executor.");
-        mappingsLoaded = true;
         mappingLoaderExecutor.shutdown();
         mappingLoaderExecutor = null;
         mappingLoaderFutures.clear();
@@ -613,6 +612,7 @@ public class ProtocolManagerImpl implements ProtocolManager {
 
         // Clear cached mapping files
         MappingDataLoader.INSTANCE.clearCache();
+        mappingsLoaded = true;
     }
 
     private void logIfErrored(final Class<? extends Protocol> protocolClass, @Nullable final Throwable throwable) {

@@ -17,6 +17,8 @@
  */
 package com.viaversion.viaversion.common;
 
+import java.time.Duration;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 final class APlatformBootstrapTest {
@@ -24,5 +26,11 @@ final class APlatformBootstrapTest {
     @Test
     void platformLoads() throws InterruptedException {
         PlatformTestLoader.ensureLoaded();
+    }
+
+    @Test
+    void mappingsAlreadyLoaded() throws InterruptedException {
+        PlatformTestLoader.ensureLoaded();
+        Assertions.assertTimeoutPreemptively(Duration.ofSeconds(5), PlatformTestLoader::awaitMappings);
     }
 }

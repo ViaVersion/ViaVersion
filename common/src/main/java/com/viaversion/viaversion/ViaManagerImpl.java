@@ -51,6 +51,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.SortedSet;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Level;
 
 public class ViaManagerImpl implements ViaManager {
@@ -67,7 +68,6 @@ public class ViaManagerImpl implements ViaManager {
     private final Set<String> subPlatforms = new HashSet<>();
     private List<Runnable> enableListeners = new ArrayList<>();
     private List<Runnable> postEnableListeners = new ArrayList<>();
-    private PlatformTask<?> mappingLoadingTask;
     private boolean initialized;
 
     public ViaManagerImpl(ViaPlatform<?> platform, ViaInjector injector, ViaCommandHandler commandHandler, ViaPlatformLoader loader) {
@@ -182,12 +182,15 @@ public class ViaManagerImpl implements ViaManager {
         // Load Platform
         loader.load();
         // Common tasks
-        mappingLoadingTask = Via.getPlatform().runRepeatingAsync(() -> {
-            if (protocolManager.checkForMappingCompletion() && mappingLoadingTask != null) {
-                mappingLoadingTask.cancel();
-                mappingLoadingTask = null;
+        final AtomicReference<PlatformTask<?>> mappingLoadingTask = new AtomicReference<>();
+        mappingLoadingTask.set(Via.getPlatform().runRepeatingAsync(() -> {
+            if (protocolManager.hasLoadedMappings() || protocolManager.checkForMappingCompletion()) {
+                final PlatformTask<?> task = mappingLoadingTask.getAndSet(null);
+                if (task != null) {
+                    task.cancel();
+                }
             }
-        }, 10L);
+        }, 10L));
 
         final ProtocolVersion serverProtocolVersion = protocolManager.getServerProtocolVersion().lowestSupportedProtocolVersion();
         if (serverProtocolVersion.olderThan(ProtocolVersion.v1_9)) {

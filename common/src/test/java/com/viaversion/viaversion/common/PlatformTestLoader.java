@@ -20,6 +20,7 @@ package com.viaversion.viaversion.common;
 import com.viaversion.viaversion.ViaManagerImpl;
 import com.viaversion.viaversion.api.Via;
 import com.viaversion.viaversion.api.platform.ViaPlatformLoader;
+import com.viaversion.viaversion.api.protocol.ProtocolManager;
 import com.viaversion.viaversion.commands.ViaCommandHandler;
 import com.viaversion.viaversion.common.dummy.TestPlatform;
 import com.viaversion.viaversion.platform.NoopInjector;
@@ -39,12 +40,17 @@ final class PlatformTestLoader {
         }
 
         try {
-            if (!Via.isLoaded()) {
-                ViaManagerImpl.initAndLoad(new TestPlatform(), new NoopInjector(), new ViaCommandHandler(false), ViaPlatformLoader.NOOP);
-            }
-
-            while (!Via.getManager().getProtocolManager().checkForMappingCompletion(true)) {
-                Thread.sleep(100);
+            if (Via.isLoaded()) {
+                awaitMappings();
+            } else {
+                final TestPlatform platform = new TestPlatform();
+                final ViaManagerImpl manager = new ViaManagerImpl(platform, new NoopInjector(), new ViaCommandHandler(false), ViaPlatformLoader.NOOP);
+                Via.init(manager);
+                platform.getConf().reload();
+                manager.init();
+                // Propagate mapping errors before the platform's periodic check can discard the futures.
+                awaitMappings();
+                manager.onServerLoaded();
             }
 
             loaded = true;
@@ -58,6 +64,13 @@ final class PlatformTestLoader {
         } catch (final Throwable t) {
             failure = t;
             throw t;
+        }
+    }
+
+    static void awaitMappings() throws InterruptedException {
+        final ProtocolManager manager = Via.getManager().getProtocolManager();
+        while (!manager.hasLoadedMappings() && !manager.checkForMappingCompletion(true)) {
+            Thread.sleep(100);
         }
     }
 }
