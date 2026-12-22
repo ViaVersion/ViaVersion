@@ -24,12 +24,13 @@ import java.util.List;
 
 /**
  * Block face connections packed into a single int: 4 bits (one per horizontal face, indexed by
- * {@link BlockFace#ordinal()}) for each connection type, plus a flag bit for the pre-1.12 stair quirk.
+ * {@link BlockFace#ordinal()}) for each connection type, plus flags for pre-1.12 stairs and fence gates.
  */
 public final class BlockFaceConnections {
     private static final List<String> CONNECTION_TYPES = Arrays.asList("fence", "netherFence", "pane", "cobbleWall", "redstone", "allFalseIfStairPre1_12");
     private static final int MAGIC_STAIRS_ID = connectionTypeId("allFalseIfStairPre1_12");
     private static final int MAGIC_STAIRS_FLAG = 1 << 24;
+    static final int FENCE_GATE_FLAG = 1 << 25;
 
     private BlockFaceConnections() {
     }
@@ -48,8 +49,14 @@ public final class BlockFaceConnections {
     }
 
     static boolean connectsTo(final int profile, final int blockConnectionTypeId, final BlockFace face, final boolean pre1_12AbstractFence) {
-        if (pre1_12AbstractFence && (profile & MAGIC_STAIRS_FLAG) != 0) {
-            return false;
+        if (pre1_12AbstractFence) {
+            if ((profile & MAGIC_STAIRS_FLAG) != 0) {
+                return false;
+            }
+            if ((profile & FENCE_GATE_FLAG) != 0) {
+                // Fences and walls connected to gates regardless of their facing before 1.12.
+                return (profile & (0xF << (blockConnectionTypeId * 4))) != 0;
+            }
         }
         return (profile & 1 << (blockConnectionTypeId * 4 + face.ordinal())) != 0;
     }
