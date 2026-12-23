@@ -27,6 +27,7 @@ import com.viaversion.viaversion.api.type.types.version.Types1_20;
 import com.viaversion.viaversion.api.type.types.version.Types1_20_2;
 import com.viaversion.viaversion.protocols.v1_19_3to1_19_4.packet.ClientboundPackets1_19_4;
 import com.viaversion.viaversion.protocols.v1_20to1_20_2.Protocol1_20To1_20_2;
+import com.viaversion.viaversion.protocols.v1_20to1_20_2.packet.ClientboundConfigurationPackets1_20_2;
 import com.viaversion.viaversion.protocols.v1_20to1_20_2.packet.ClientboundPackets1_20_2;
 import com.viaversion.viaversion.protocols.v1_20to1_20_2.storage.ConfigurationState;
 import com.viaversion.viaversion.protocols.v1_20to1_20_2.storage.ProtocolStorables1_20_2;
@@ -130,6 +131,12 @@ public final class EntityPacketRewriter1_20_2 extends EntityRewriter<Clientbound
                     // Queue it and send it after the client acks the configuration finish
                     configurationBridge.setJoinGamePacket(wrapper);
                     wrapper.cancel();
+
+                    // The server only sends its brand after the login, but newer clients expect to have one by then
+                    final PacketWrapper brandPacket = PacketWrapper.create(ClientboundConfigurationPackets1_20_2.CUSTOM_PAYLOAD, wrapper.user());
+                    brandPacket.write(Types.STRING, "minecraft:brand");
+                    brandPacket.write(Types.STRING, "unknown");
+                    brandPacket.send(Protocol1_20To1_20_2.class);
 
                     protocol.sendConfigurationPackets(wrapper.user(), dimensionRegistry, null);
                 });
