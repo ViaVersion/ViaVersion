@@ -127,11 +127,11 @@ public final class EntityPacketRewriter1_20 extends EntityRewriter<ClientboundPa
                 return;
             }
 
-            if (event.dataAtIndex(12) == null) {
-                event.createExtraData(new EntityData(12, Types1_20.ENTITY_DATA_TYPES.quaternionType, Y_FLIPPED_ROTATION));
+            if (event.dataAtIndex(13) == null) {
+                event.createExtraData(new EntityData(13, Types1_20.ENTITY_DATA_TYPES.quaternionType, Y_FLIPPED_ROTATION));
             }
         });
-        filter().type(EntityTypes1_19_4.ITEM_DISPLAY).index(12).handler((event, data) -> {
+        filter().type(EntityTypes1_19_4.ITEM_DISPLAY).index(13).handler((event, data) -> {
             final Quaternion quaternion = data.value();
             data.setValue(rotateY180(quaternion));
         });
