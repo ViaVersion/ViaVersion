@@ -355,13 +355,10 @@ public interface ViaVersionConfig extends Config {
      */
     String getBlockConnectionMethod();
 
-    /**
-     * When activated with serverside-blockconnections, flower parts with blocks above will be sent as stems.
-     * Useful for lobbyservers where users can't build and those stems are used decoratively.
-     *
-     * @return true if enabled
-     */
-    boolean isStemWhenBlockAbove();
+    @Deprecated(forRemoval = true)
+    default boolean isStemWhenBlockAbove() {
+        return false;
+    }
 
     /**
      * Vines not connected to any blocks will be mapped to air for 1.13+ clients to prevent them from climbing up.

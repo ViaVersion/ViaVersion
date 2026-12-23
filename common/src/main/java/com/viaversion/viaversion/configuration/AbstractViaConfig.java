@@ -77,7 +77,6 @@ public class AbstractViaConfig extends Config implements ViaVersionConfig {
     private boolean disable1_13TabComplete;
     private boolean teamColourFix;
     private boolean serversideBlockConnections;
-    private boolean flowerStemWhenBlockAbove;
     private boolean vineClimbFix;
     private boolean snowCollisionFix;
     private boolean infestedBlocksFix;
@@ -156,7 +155,6 @@ public class AbstractViaConfig extends Config implements ViaVersionConfig {
         multiReddustColorFix = getBoolean("multi-reddust-color-fix", false);
         disable1_13TabComplete = getBoolean("disable-1_13-auto-complete", false);
         serversideBlockConnections = getBoolean("serverside-blockconnections", true);
-        flowerStemWhenBlockAbove = getBoolean("flowerstem-when-block-above", false);
         vineClimbFix = getBoolean("vine-climb-fix", false);
         snowCollisionFix = getBoolean("fix-low-snow-collision", false);
         infestedBlocksFix = getBoolean("fix-infested-block-breaking", true);
@@ -525,11 +523,6 @@ public class AbstractViaConfig extends Config implements ViaVersionConfig {
     @Override
     public String getBlockConnectionMethod() {
         return "packet";
-    }
-
-    @Override
-    public boolean isStemWhenBlockAbove() {
-        return flowerStemWhenBlockAbove;
     }
 
     @Override

@@ -17,7 +17,6 @@
  */
 package com.viaversion.viaversion.protocols.v1_12_2to1_13.blockconnections;
 
-import com.viaversion.viaversion.api.Via;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.BlockFace;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
@@ -53,18 +52,12 @@ public class FlowerConnectionHandler implements ConnectionHandler {
 
     @Override
     public int connect(UserConnection user, UserBlockData blockData, BlockPosition position, int blockState) {
-        int blockBelowId = getBlockData(user, blockData, position.getRelative(BlockFace.BOTTOM));
-        int connectBelow = FLOWERS.get(blockBelowId);
-        if (connectBelow != 0) {
-            int blockAboveId = getBlockData(user, blockData, position.getRelative(BlockFace.TOP));
-            if (Via.getConfig().isStemWhenBlockAbove()) {
-                if (blockAboveId == 0) {
-                    return connectBelow;
-                }
-            } else if (!FLOWERS.containsKey(blockAboveId)) {
-                return connectBelow;
-            }
+        if (FLOWERS.containsKey(blockState)) {
+            return blockState;
         }
-        return blockState;
+
+        // Upper halves get their type from the lower half
+        int connectBelow = FLOWERS.get(getBlockData(user, blockData, position.getRelative(BlockFace.BOTTOM)));
+        return connectBelow != 0 ? connectBelow : blockState;
     }
 }
