@@ -114,6 +114,7 @@ public class EntityPacketRewriter1_9 extends EntityRewriter<ClientboundPackets1_
 
                 map(Types.BOOLEAN); // 6 - On Ground
 
+                handler(wrapper -> rotateBoat(wrapper, protocol));
                 handler(wrapper -> {
                     final int entityId = wrapper.get(Types.VAR_INT, 0);
                     final double x = wrapper.get(Types.DOUBLE, 0);
@@ -183,6 +184,18 @@ public class EntityPacketRewriter1_9 extends EntityRewriter<ClientboundPackets1_
 
                 map(Types.BOOLEAN); // 6 - On Ground
                 handler(wrapper -> moveBoss(wrapper, protocol));
+                handler(wrapper -> rotateBoat(wrapper, protocol));
+            }
+        });
+        protocol.registerClientbound(ClientboundPackets1_8.MOVE_ENTITY_ROT, new PacketHandlers() {
+
+            @Override
+            public void register() {
+                map(Types.VAR_INT); // 0 - Entity ID
+                map(Types.BYTE); // 1 - Yaw
+                map(Types.BYTE); // 2 - Pitch
+                map(Types.BOOLEAN); // 3 - On Ground
+                handler(wrapper -> rotateBoat(wrapper, protocol));
             }
         });
         protocol.registerClientbound(ClientboundPackets1_8.MOVE_ENTITY_POS, new PacketHandlers() {
@@ -432,6 +445,15 @@ public class EntityPacketRewriter1_9 extends EntityRewriter<ClientboundPackets1_
 
         final EntityTracker1_9 tracker = wrapper.user().getEntityTracker(protocol);
         tracker.moveBoss(entityId, deltaX, deltaY, deltaZ);
+    }
+
+    private static void rotateBoat(PacketWrapper wrapper, Protocol1_8To1_9 protocol) {
+        // Boats now face along their yaw like other entities instead of 90 degrees to the left
+        final int entityId = wrapper.get(Types.VAR_INT, 0);
+        if (wrapper.user().getEntityTracker(protocol).entityType(entityId) == EntityTypes1_9.EntityType.BOAT) {
+            final byte yaw = wrapper.get(Types.BYTE, 0);
+            wrapper.set(Types.BYTE, 0, (byte) (yaw + 64));
+        }
     }
 
     @Override

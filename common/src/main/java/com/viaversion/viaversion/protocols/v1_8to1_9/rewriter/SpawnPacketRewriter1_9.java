@@ -78,6 +78,12 @@ public class SpawnPacketRewriter1_9 {
                     if (entityType != null) {
                         tracker.addEntity(entityID, entityType);
                     }
+
+                    if (entityType == EntityTypes1_9.EntityType.BOAT) {
+                        // Boats now face along their yaw like other entities instead of 90 degrees to the left
+                        final byte yaw = wrapper.get(Types.BYTE, 2);
+                        wrapper.set(Types.BYTE, 2, (byte) (yaw + 64));
+                    }
                 });
 
                 // Create last 3 shorts
