@@ -46,6 +46,7 @@ import com.viaversion.viaversion.util.Key;
 import com.viaversion.viaversion.util.Limit;
 import com.viaversion.viaversion.util.Rewritable;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
+import it.unimi.dsi.fastutil.ints.IntIterator;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import java.util.function.Supplier;
 import java.util.logging.Level;
@@ -691,35 +692,48 @@ public class ItemRewriter<C extends ClientboundPacketType, S extends Serverbound
     }
 
     protected void updateHashedItemDataComponentIds(final HashedItem item, final FullMappings mappings) {
+        // Do the whole extra dance to avoid unnecessary allocation, though it's required to avoid collisions of mapped and unmapped ids
         final Int2IntMap addedData = item.dataHashesById();
-        if (!addedData.isEmpty()) {
-            for (final int id : addedData.keySet().toIntArray()) {
-                final int mappedId = mappings.getNewId(id);
-                if (mappedId == id) {
-                    continue;
-                }
+        if (!addedData.isEmpty() && hasChangedIds(addedData.keySet(), mappings)) {
+            final int[] ids = new int[addedData.size()];
+            final int[] hashes = new int[ids.length];
+            int i = 0;
+            for (final Int2IntMap.Entry entry : addedData.int2IntEntrySet()) {
+                ids[i] = entry.getIntKey();
+                hashes[i++] = entry.getIntValue();
+            }
 
-                final int hash = addedData.remove(id);
+            addedData.clear();
+            for (i = 0; i < ids.length; i++) {
+                final int mappedId = mappings.getNewId(ids[i]);
                 if (mappedId != -1) {
-                    addedData.put(mappedId, hash);
+                    addedData.put(mappedId, hashes[i]);
                 }
             }
         }
 
         final IntSet removedData = item.removedDataIds();
-        if (!removedData.isEmpty()) {
-            for (final int id : removedData.toIntArray()) {
+        if (!removedData.isEmpty() && hasChangedIds(removedData, mappings)) {
+            final int[] ids = removedData.toIntArray();
+            removedData.clear();
+            for (final int id : ids) {
                 final int mappedId = mappings.getNewId(id);
-                if (mappedId == id) {
-                    continue;
-                }
-
-                removedData.remove(id);
                 if (mappedId != -1) {
                     removedData.add(mappedId);
                 }
             }
         }
+    }
+
+    private boolean hasChangedIds(final IntSet ids, final FullMappings mappings) {
+        final IntIterator iterator = ids.iterator();
+        while (iterator.hasNext()) {
+            final int id = iterator.nextInt();
+            if (mappings.getNewId(id) != id) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
