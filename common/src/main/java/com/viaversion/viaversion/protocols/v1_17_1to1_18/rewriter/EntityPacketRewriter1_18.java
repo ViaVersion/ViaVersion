@@ -17,6 +17,8 @@
  */
 package com.viaversion.viaversion.protocols.v1_17_1to1_18.rewriter;
 
+import com.viaversion.nbt.tag.CompoundTag;
+import com.viaversion.nbt.tag.ListTag;
 import com.viaversion.viaversion.api.data.entity.EntityTracker;
 import com.viaversion.viaversion.api.minecraft.Particle;
 import com.viaversion.viaversion.api.minecraft.entities.EntityType;
@@ -29,6 +31,7 @@ import com.viaversion.viaversion.protocols.v1_17_1to1_18.Protocol1_17_1To1_18;
 import com.viaversion.viaversion.protocols.v1_17_1to1_18.storage.ProtocolStorables1_18;
 import com.viaversion.viaversion.protocols.v1_17to1_17_1.packet.ClientboundPackets1_17_1;
 import com.viaversion.viaversion.rewriter.EntityRewriter;
+import com.viaversion.viaversion.util.TagUtil;
 
 public final class EntityPacketRewriter1_18 extends EntityRewriter<ClientboundPackets1_17_1, Protocol1_17_1To1_18> {
 
@@ -59,6 +62,29 @@ public final class EntityPacketRewriter1_18 extends EntityRewriter<ClientboundPa
                 });
                 handler(worldDataTrackerHandler(1));
                 handler(biomeSizeTracker());
+                handler(wrapper -> {
+                    final CompoundTag registry = wrapper.get(Types.NAMED_COMPOUND_TAG, 0).copy();
+                    final ListTag<CompoundTag> entries = TagUtil.getRegistryEntries(registry, "worldgen/biome");
+                    if (entries == null) {
+                        return;
+                    }
+
+                    for (final CompoundTag entry : entries) {
+                        final CompoundTag element = entry.getCompoundTag("element");
+                        if (element == null) {
+                            continue;
+                        }
+
+                        final float temperature = element.getFloat("temperature");
+                        if (temperature <= 0.15F) {
+                            continue;
+                        }
+
+                        element.putFloat("temperature", temperature * 0.75F + 0.0175F);
+                    }
+
+                    wrapper.set(Types.NAMED_COMPOUND_TAG, 0, registry);
+                });
             }
         });
 
