@@ -299,18 +299,6 @@ public final class BlockItemPacketRewriter26_3 extends StructuredItemRewriter<Cl
     }
 
     public static void downgradeData(final StructuredDataContainer container) {
-        container.remove(StructuredDataKey.PROVIDES_POTTERY_PATTERN);
-        container.remove(StructuredDataKey.BLOCK_TRANSFORMER);
-        container.remove(StructuredDataKey.COMPOSTABLE);
-        container.remove(StructuredDataKey.VILLAGER_FOOD);
-        container.remove(StructuredDataKey.COOKING_FUEL);
-        container.remove(StructuredDataKey.BREWING_FUEL);
-        container.remove(StructuredDataKey.MOB_VISIBILITY);
-        container.remove(StructuredDataKey.SIGN_TEXT_FRONT);
-        container.remove(StructuredDataKey.SIGN_TEXT_BACK);
-        container.remove(StructuredDataKey.WAXED);
-        container.remove(StructuredDataKey.CUSHION_COLOR);
-
         final CompoundTag mapDecorations = container.get(StructuredDataKey.MAP_DECORATIONS);
         if (mapDecorations != null) {
             for (final Map.Entry<String, Tag> entry : mapDecorations.entrySet()) {

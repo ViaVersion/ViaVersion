@@ -48,7 +48,7 @@ public final class FilterableComponent extends Filterable<Tag> implements Copyab
 
     @Override
     public FilterableComponent rewrite(final UserConnection connection, final Protocol<?, ?, ?, ?> protocol, final boolean clientbound) {
-        if (protocol.getComponentRewriter() == null) {
+        if (!clientbound || protocol.getComponentRewriter() == null) {
             return this;
         }
 

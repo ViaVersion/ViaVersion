@@ -23,13 +23,17 @@
 package com.viaversion.viaversion.api.minecraft.item.data;
 
 import com.viaversion.nbt.tag.Tag;
+import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.codec.Ops;
+import com.viaversion.viaversion.api.protocol.Protocol;
 import com.viaversion.viaversion.api.type.Type;
 import com.viaversion.viaversion.api.type.Types;
+import com.viaversion.viaversion.util.Copyable;
+import com.viaversion.viaversion.util.Rewritable;
 import io.netty.buffer.ByteBuf;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
-public record SignText(Tag[] messages, Tag @Nullable [] filteredMessages, int color, boolean hasGlowingText) {
+public record SignText(Tag[] messages, Tag @Nullable [] filteredMessages, int color, boolean hasGlowingText) implements Copyable, Rewritable {
 
     public static final Type<SignText> TYPE = new Type<>(SignText.class) {
         @Override
@@ -58,4 +62,27 @@ public record SignText(Tag[] messages, Tag @Nullable [] filteredMessages, int co
                 .write("has_glowing_text", Types.BOOLEAN, value.hasGlowingText));
         }
     };
+
+    @Override
+    public SignText rewrite(final UserConnection connection, final Protocol<?, ?, ?, ?> protocol, final boolean clientbound) {
+        if (!clientbound || protocol.getComponentRewriter() == null) {
+            return this;
+        }
+
+        final SignText updatedSignText = copy();
+        for (final Tag message : updatedSignText.messages) {
+            protocol.getComponentRewriter().processTag(connection, message);
+        }
+        if (updatedSignText.filteredMessages != null) {
+            for (final Tag message : updatedSignText.filteredMessages) {
+                protocol.getComponentRewriter().processTag(connection, message);
+            }
+        }
+        return updatedSignText;
+    }
+
+    @Override
+    public SignText copy() {
+        return new SignText(Copyable.copy(messages), Copyable.copy(filteredMessages), color, hasGlowingText);
+    }
 }

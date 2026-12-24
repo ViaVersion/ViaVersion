@@ -111,15 +111,14 @@ public record AttributeModifiers1_21(AttributeModifier[] modifiers, boolean show
     @Override
     public AttributeModifiers1_21 rewrite(final UserConnection connection, final Protocol<?, ?, ?, ?> protocol, final boolean clientbound) {
         final FullMappings mappings = protocol.getMappingData().getAttributeMappings();
-        if (mappings == null) {
-            return this;
-        }
-
         final List<AttributeModifier> modifiers = new ArrayList<>(this.modifiers.length);
         for (final AttributeModifier modifier : this.modifiers) {
-            final int mappedId = clientbound ? mappings.getNewId(modifier.attribute()) : mappings.inverse().getNewId(modifier.attribute());
+            int mappedId = modifier.attribute();
+            if (mappings != null) {
+                mappedId = clientbound ? mappings.getNewId(mappedId) : mappings.inverse().getNewId(mappedId);
+            }
             if (mappedId != -1) {
-                modifiers.add(new AttributeModifier(mappedId, modifier.modifier(), modifier.slotType(), modifier.display()));
+                modifiers.add(new AttributeModifier(mappedId, modifier.modifier(), modifier.slotType(), modifier.display().rewrite(connection, protocol, clientbound)));
             }
         }
         return new AttributeModifiers1_21(modifiers.toArray(AttributeModifier[]::new), this.showInTooltip);
@@ -226,7 +225,7 @@ public record AttributeModifiers1_21(AttributeModifier[] modifiers, boolean show
         };
     }
 
-    public static class Display implements Copyable {
+    public static class Display implements Copyable, Rewritable {
         public static final String[] DISPLAY_TYPES = {"default", "hidden", "override"};
         public static final Display DEFAULT = new Display(0);
         private final int id;
@@ -241,6 +240,11 @@ public record AttributeModifiers1_21(AttributeModifier[] modifiers, boolean show
 
         public void write(final ByteBuf buf) {
             Types.VAR_INT.writePrimitive(buf, this.id);
+        }
+
+        @Override
+        public Display rewrite(final UserConnection connection, final Protocol<?, ?, ?, ?> protocol, final boolean clientbound) {
+            return this;
         }
 
         @Override
@@ -277,6 +281,17 @@ public record AttributeModifiers1_21(AttributeModifier[] modifiers, boolean show
         public void write(final ByteBuf buf) {
             super.write(buf);
             Types.TAG.write(buf, this.component);
+        }
+
+        @Override
+        public OverrideText rewrite(final UserConnection connection, final Protocol<?, ?, ?, ?> protocol, final boolean clientbound) {
+            if (!clientbound || protocol.getComponentRewriter() == null) {
+                return this;
+            }
+
+            final OverrideText copy = copy();
+            protocol.getComponentRewriter().processTag(connection, copy.component);
+            return copy;
         }
 
         @Override

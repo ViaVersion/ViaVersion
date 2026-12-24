@@ -102,8 +102,7 @@ public class NBTComponentRewriter<C extends ClientboundPacketType> extends Compo
                 idTag.setValue(protocol.getEntityRewriter().mappedEntityIdentifier(idTag.getValue()));
             }
         } else if (action.equals("show_item")) {
-            final CompoundTag componentsTag = hoverEventTag.getCompoundTag("components");
-            handleShowItem(connection, hoverEventTag, componentsTag);
+            handleShowItem(connection, hoverEventTag);
         }
     }
 

@@ -257,15 +257,27 @@ public final class StructuredDataContainer implements Copyable {
         this.mappedNames = mappedNames;
     }
 
-    public void updateIds(final Protocol<?, ?, ?, ?> protocol, final Int2IntFunction rewriter) {
+    /**
+     * Updates the serializer ids of all data, including empty overrides.
+     * <p>
+     * Data without a mapping is given the id -1 and kept, so that it can still be read and converted by its key.
+     * Call {@link #removeUnmappedData()} once done, as data with an id of -1 must not be written.
+     *
+     * @param rewriter function returning the mapped serializer id, or -1 if there is none
+     */
+    public void updateIds(final Int2IntFunction rewriter) {
         for (final StructuredData<?> data : data.values()) {
-            final int mappedId = rewriter.applyAsInt(data.id());
-            if (mappedId == -1) {
-                continue;
-            }
-
-            data.setId(mappedId);
+            data.setId(rewriter.applyAsInt(data.id()));
         }
+    }
+
+    /**
+     * Removes all data that was left without a mapped serializer id, including empty overrides.
+     *
+     * @see #updateIds(Int2IntFunction)
+     */
+    public void removeUnmappedData() {
+        this.data.values().removeIf(data -> data.id() == -1);
     }
 
     @Override

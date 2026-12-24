@@ -24,7 +24,6 @@ import com.viaversion.nbt.tag.StringTag;
 import com.viaversion.nbt.tag.Tag;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.data.FullMappings;
-import com.viaversion.viaversion.api.minecraft.data.StructuredDataKey;
 import com.viaversion.viaversion.protocols.v1_20_5to1_21.packet.ClientboundPacket1_21;
 import com.viaversion.viaversion.protocols.v1_21to1_21_2.Protocol1_21To1_21_2;
 import com.viaversion.viaversion.rewriter.text.JsonNBTComponentRewriter;
@@ -32,6 +31,7 @@ import com.viaversion.viaversion.util.SerializerVersion;
 import com.viaversion.viaversion.util.TagUtil;
 import java.util.Collections;
 import java.util.Iterator;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 public final class ComponentRewriter1_21_2 extends JsonNBTComponentRewriter<ClientboundPacket1_21> {
 
@@ -64,14 +64,9 @@ public final class ComponentRewriter1_21_2 extends JsonNBTComponentRewriter<Clie
             food.remove("effects");
         }
 
-
-        final CompoundTag enchantments = TagUtil.getNamespacedCompoundTag(componentsTag, "enchantments");
-        if (enchantments != null) {
-            final CompoundTag levels = enchantments.getCompoundTag("levels");
-            levels.entrySet().removeIf(entry -> ((NumberTag) entry.getValue()).asInt() == 0);
-        }
-
-        removeDataComponents(componentsTag, StructuredDataKey.FIRE_RESISTANT, StructuredDataKey.LOCK1_20_5);
+        // Level 0 is no longer allowed
+        removeZeroLevels(TagUtil.getNamespacedCompoundTag(componentsTag, "enchantments"));
+        removeZeroLevels(TagUtil.getNamespacedCompoundTag(componentsTag, "stored_enchantments"));
 
         final StringTag customName = TagUtil.getNamespacedStringTag(componentsTag, "custom_name");
         final StringTag itemName = TagUtil.getNamespacedStringTag(componentsTag, "item_name");
@@ -92,6 +87,16 @@ public final class ComponentRewriter1_21_2 extends JsonNBTComponentRewriter<Clie
 
             componentsTag.put("minecraft:custom_name", new StringTag(output.toString(output.toComponent(name))));
         }
+    }
+
+    private void removeZeroLevels(@Nullable final CompoundTag enchantments) {
+        if (enchantments == null) {
+            return;
+        }
+
+        // The levels may also be inlined
+        final CompoundTag levels = enchantments.getCompoundTag("levels");
+        (levels != null ? levels : enchantments).entrySet().removeIf(entry -> entry.getValue() instanceof final NumberTag level && level.asInt() == 0);
     }
 
     @Override

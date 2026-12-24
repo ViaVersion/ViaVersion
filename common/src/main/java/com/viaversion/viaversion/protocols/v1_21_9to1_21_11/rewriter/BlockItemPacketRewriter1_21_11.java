@@ -94,13 +94,5 @@ public final class BlockItemPacketRewriter1_21_11 extends StructuredItemRewriter
 
     public static void downgradeData(final Item item, final StructuredDataContainer container) {
         container.replaceKey(StructuredDataKey.CONSUMABLE1_21_2, StructuredDataKey.CONSUMABLE1_21_5);
-        container.remove(StructuredDataKey.SWING_ANIMATION);
-        container.remove(StructuredDataKey.KINETIC_WEAPON);
-        container.remove(StructuredDataKey.PIERCING_WEAPON);
-        container.remove(StructuredDataKey.DAMAGE_TYPE1_21_11);
-        container.remove(StructuredDataKey.MINIMUM_ATTACK_CHARGE);
-        container.remove(StructuredDataKey.USE_EFFECTS);
-        container.remove(StructuredDataKey.ZOMBIE_NAUTILUS_VARIANT1_21_11);
-        container.remove(StructuredDataKey.ATTACK_RANGE);
     }
 }

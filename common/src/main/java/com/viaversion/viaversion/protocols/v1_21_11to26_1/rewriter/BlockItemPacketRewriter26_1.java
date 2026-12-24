@@ -150,13 +150,6 @@ public final class BlockItemPacketRewriter26_1 extends StructuredItemRewriter<Cl
             return new BlocksAttacks(blocksAttacks.blockDelaySeconds(), blocksAttacks.disableCooldownScale(), blocksAttacks.damageReductions(), blocksAttacks.itemDamage(), null, blocksAttacks.blockSound(), blocksAttacks.disableSound());
         });
 
-        container.remove(StructuredDataKey.ADDITIONAL_TRADE_COST);
-        container.remove(StructuredDataKey.DYE);
-        container.remove(StructuredDataKey.CAT_SOUND_VARIANT);
-        container.remove(StructuredDataKey.CHICKEN_SOUND_VARIANT);
-        container.remove(StructuredDataKey.COW_SOUND_VARIANT);
-        container.remove(StructuredDataKey.PIG_SOUND_VARIANT);
-
         final Item[] containerData = container.get(dataKeys.container);
         if (containerData != null) {
             for (int i = 0; i < containerData.length; i++) {

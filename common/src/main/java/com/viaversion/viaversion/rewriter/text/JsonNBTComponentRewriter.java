@@ -196,8 +196,7 @@ public class JsonNBTComponentRewriter<C extends ClientboundPacketType> extends C
 
             final CompoundTag contentsTag = hoverEventTag.getCompoundTag("contents");
             if (contentsTag != null) {
-                final CompoundTag componentsTag = contentsTag.getCompoundTag("components");
-                handleShowItem(connection, contentsTag, componentsTag);
+                handleShowItem(connection, contentsTag);
             }
         }
     }

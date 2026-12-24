@@ -33,17 +33,18 @@ import com.viaversion.viaversion.api.data.FullMappings;
 import com.viaversion.viaversion.api.data.Mappings;
 import com.viaversion.viaversion.api.minecraft.data.StructuredDataKey;
 import com.viaversion.viaversion.api.minecraft.item.data.ChatType;
+import com.viaversion.viaversion.api.minecraft.item.data.EnumTypes;
 import com.viaversion.viaversion.api.protocol.Protocol;
 import com.viaversion.viaversion.api.protocol.packet.ClientboundPacketType;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
 import com.viaversion.viaversion.api.protocol.packet.State;
 import com.viaversion.viaversion.api.rewriter.ComponentRewriter;
 import com.viaversion.viaversion.api.type.Types;
+import com.viaversion.viaversion.api.type.types.misc.RegistryValueType;
 import com.viaversion.viaversion.protocols.base.ClientboundLoginPackets;
 import com.viaversion.viaversion.util.Key;
 import com.viaversion.viaversion.util.TagUtil;
 import java.util.BitSet;
-import java.util.Collection;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
@@ -381,7 +382,11 @@ public abstract class ComponentRewriterBase<C extends ClientboundPacketType> imp
 
     @Override
     public final void handleShowItem(final UserConnection connection, final CompoundTag itemTag) {
-        handleShowItem(connection, itemTag, itemTag.getCompoundTag("components"));
+        final CompoundTag componentsTag = itemTag.getCompoundTag("components");
+        handleShowItem(connection, itemTag, componentsTag);
+        if (componentsTag != null) {
+            removeUnmappedDataComponents(componentsTag);
+        }
     }
 
     protected void handleShowItem(final UserConnection connection, final CompoundTag itemTag, @Nullable final CompoundTag componentsTag) {
@@ -400,7 +405,13 @@ public abstract class ComponentRewriterBase<C extends ClientboundPacketType> imp
         handleLore(connection, componentsTag);
         handleWrittenBookContents(connection, componentsTag);
 
-        handleAttributeModifiers(componentsTag);
+        handleSignText(connection, componentsTag, "sign_text_front");
+        handleSignText(connection, componentsTag, "sign_text_back");
+
+        handleAttributeModifiers(connection, componentsTag);
+        handleBlockPredicates(componentsTag, "can_break");
+        handleBlockPredicates(componentsTag, "can_place_on");
+        handleEffects(componentsTag);
         handleContainerContents(connection, componentsTag);
         handleItemArrayContents(connection, componentsTag, "bundle_contents");
         handleItemArrayContents(connection, componentsTag, "charged_projectiles");
@@ -411,6 +422,7 @@ public abstract class ComponentRewriterBase<C extends ClientboundPacketType> imp
         // Things that we either don't store the mappings of or that are unnecessary to convert in a hover event
         removeDataComponents(componentsTag, "lock", "debug_stick_state");
         removeDataComponents(componentsTag, "equippable", "consumable", "blocks_attacks", "break_sound", "note_block_sound", "tool", "block_transformer");
+        removeDataComponents(componentsTag, "repairable", "death_protection", "kinetic_weapon", "piercing_weapon");
     }
 
     private void handleNestedItem(final UserConnection connection, final CompoundTag componentsTag, final String componentKey) {
@@ -456,14 +468,105 @@ public abstract class ComponentRewriterBase<C extends ClientboundPacketType> imp
         }
 
         // Remap or remove data component types that have been renamed or removed
-        hiddenComponents.getValue().removeIf(componentTag -> {
-            final String mappedId = mappings.mappedIdentifier(componentTag.getValue());
+        mapIdentifiers(hiddenComponents, mappings);
+    }
+
+    private void mapIdentifiers(final ListTag<StringTag> identifiers, final FullMappings mappings) {
+        identifiers.getValue().removeIf(identifierTag -> {
+            final String mappedId = mappings.mappedIdentifier(identifierTag.getValue());
             if (mappedId != null) {
-                componentTag.setValue(mappedId);
+                identifierTag.setValue(mappedId);
                 return false;
             }
             return true;
         });
+    }
+
+    private void handleBlockPredicates(final CompoundTag componentsTag, final String key) {
+        final FullMappings mappings = protocol.getMappingData().getFullBlockMappings();
+        if (Mappings.isFullIdentity(mappings)) {
+            return;
+        }
+
+        ListTag<CompoundTag> predicates = TagUtil.getNamespacedCompoundTagList(componentsTag, key);
+        if (predicates == null) {
+            final CompoundTag predicate = TagUtil.getNamespacedCompoundTag(componentsTag, key);
+            if (predicate == null) {
+                return;
+            }
+
+            // Either a single predicate, or the list wrapped in a compound before 1.21.5
+            predicates = predicate.getListTag("predicates", CompoundTag.class);
+            if (predicates == null) {
+                handleHolderSet(predicate, "blocks", mappings);
+                return;
+            }
+        }
+
+        for (final CompoundTag predicate : predicates) {
+            handleHolderSet(predicate, "blocks", mappings);
+        }
+    }
+
+    private void handleHolderSet(final CompoundTag tag, final String key, final FullMappings mappings) {
+        final StringTag singleTag = tag.getStringTag(key);
+        if (singleTag != null) {
+            if (singleTag.getValue().startsWith("#")) {
+                return;
+            }
+
+            final String mappedId = mappings.mappedIdentifier(singleTag.getValue());
+            if (mappedId != null) {
+                singleTag.setValue(mappedId);
+            } else {
+                tag.put(key, new ListTag<>(StringTag.class));
+            }
+            return;
+        }
+
+        final ListTag<StringTag> identifiers = tag.getListTag(key, StringTag.class);
+        if (identifiers != null) {
+            mapIdentifiers(identifiers, mappings);
+        }
+    }
+
+    private void handleEffects(final CompoundTag componentsTag) {
+        final Mappings effectMappings = protocol.getMappingData().getMobEffectMappings();
+        final Mappings potionMappings = protocol.getMappingData().getPotionMappings();
+        final Tag potionContents = TagUtil.getNamespacedTag(componentsTag, "potion_contents");
+        if (potionContents instanceof final CompoundTag potionContentsTag) {
+            if (isUnmapped(potionContentsTag.getStringTag("potion"), EnumTypes.POTION, potionMappings)) {
+                potionContentsTag.remove("potion");
+            }
+            removeUnmappedEffects(potionContentsTag.getListTag("custom_effects", CompoundTag.class), effectMappings);
+        } else if (potionContents instanceof final StringTag potionTag && isUnmapped(potionTag, EnumTypes.POTION, potionMappings)) {
+            removeDataComponents(componentsTag, "potion_contents");
+        }
+
+        removeUnmappedEffects(TagUtil.getNamespacedCompoundTagList(componentsTag, "suspicious_stew_effects"), effectMappings);
+    }
+
+    private void removeUnmappedEffects(@Nullable final ListTag<CompoundTag> effects, @Nullable final Mappings mappings) {
+        if (effects != null) {
+            effects.getValue().removeIf(effectTag -> isUnmapped(effectTag.getStringTag("id"), EnumTypes.MOB_EFFECT, mappings));
+        }
+    }
+
+    private boolean isUnmapped(@Nullable final StringTag keyTag, final RegistryValueType type, @Nullable final Mappings mappings) {
+        if (keyTag == null || Mappings.isFullIdentity(mappings)) {
+            return false;
+        }
+
+        final int id = type.idFromKey(keyTag.getValue());
+        return id != -1 && mappings.getNewId(id) == -1;
+    }
+
+    private void handleSignText(final UserConnection connection, final CompoundTag componentsTag, final String key) {
+        final CompoundTag signText = TagUtil.getNamespacedCompoundTag(componentsTag, key);
+        if (signText != null) {
+            processTag(connection, signText.get("messages"));
+            processTag(connection, signText.get("filtered_messages"));
+        }
     }
 
     private void handleSoundEventTag(@Nullable final Tag soundEventTag, final FullMappings soundMappings) {
@@ -495,19 +598,28 @@ public abstract class ComponentRewriterBase<C extends ClientboundPacketType> imp
                 final String mapped = mappings.mappedIdentifier(idTag.getValue());
                 if (mapped != null) {
                     idTag.setValue(mapped);
+                } else {
+                    removeDataComponents(componentsTag, key);
                 }
             }
         }
     }
 
-    protected void handleAttributeModifiers(final CompoundTag tag) {
-        final FullMappings mappings = protocol.getMappingData().getAttributeMappings();
-        if (Mappings.isFullIdentity(mappings)) {
+    protected void handleAttributeModifiers(final UserConnection connection, final CompoundTag tag) {
+        final ListTag<CompoundTag> attributeModifiers = TagUtil.getNamespacedCompoundTagList(tag, "attribute_modifiers");
+        if (attributeModifiers == null) {
             return;
         }
 
-        final ListTag<CompoundTag> attributeModifiers = TagUtil.getNamespacedCompoundTagList(tag, "attribute_modifiers");
-        if (attributeModifiers == null) {
+        for (final CompoundTag attributeTag : attributeModifiers) {
+            final CompoundTag displayTag = attributeTag.getCompoundTag("display");
+            if (displayTag != null) {
+                handleNestedComponent(connection, displayTag.get("value"));
+            }
+        }
+
+        final FullMappings mappings = protocol.getMappingData().getAttributeMappings();
+        if (Mappings.isFullIdentity(mappings)) {
             return;
         }
 
@@ -576,10 +688,17 @@ public abstract class ComponentRewriterBase<C extends ClientboundPacketType> imp
         }
     }
 
-    protected void removeDataComponents(final CompoundTag tag, final Collection<StructuredDataKey<?>> keys) {
-        for (final StructuredDataKey<?> key : keys) {
-            removeDataComponent(tag, key.identifier());
+    private void removeUnmappedDataComponents(final CompoundTag componentsTag) {
+        final FullMappings mappings = protocol.getMappingData().getDataComponentSerializerMappings();
+        if (Mappings.isFullIdentity(mappings)) {
+            return;
         }
+
+        componentsTag.keySet().removeIf(key -> {
+            final String identifier = !key.isEmpty() && key.charAt(0) == '!' ? key.substring(1) : key;
+            // Keep components that were already added in the mapped format
+            return mappings.id(identifier) != -1 && mappings.mappedIdentifier(identifier) == null;
+        });
     }
 
     protected void removeDataComponents(final CompoundTag tag, final StructuredDataKey<?>... keys) {

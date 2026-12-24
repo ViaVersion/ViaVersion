@@ -22,14 +22,17 @@
  */
 package com.viaversion.viaversion.api.minecraft.item.data;
 
+import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.codec.Ops;
+import com.viaversion.viaversion.api.protocol.Protocol;
 import com.viaversion.viaversion.api.type.Type;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.util.Copyable;
+import com.viaversion.viaversion.util.Rewritable;
 import io.netty.buffer.ByteBuf;
 
 public record WrittenBook(FilterableString title, String author, int generation, FilterableComponent[] pages,
-                          boolean resolved) implements Copyable {
+                          boolean resolved) implements Copyable, Rewritable {
 
     public static final Type<WrittenBook> TYPE = new Type<>(WrittenBook.class) {
         @Override
@@ -61,6 +64,15 @@ public record WrittenBook(FilterableString title, String author, int generation,
                 .writeOptional("resolved", Types.BOOLEAN, value.resolved, false));
         }
     };
+
+    @Override
+    public WrittenBook rewrite(final UserConnection connection, final Protocol<?, ?, ?, ?> protocol, final boolean clientbound) {
+        final FilterableComponent[] pages = new FilterableComponent[this.pages.length];
+        for (int i = 0; i < pages.length; i++) {
+            pages[i] = this.pages[i].rewrite(connection, protocol, clientbound);
+        }
+        return new WrittenBook(title, author, generation, pages, resolved);
+    }
 
     @Override
     public WrittenBook copy() {

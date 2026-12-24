@@ -35,9 +35,7 @@ import com.viaversion.viaversion.api.minecraft.data.StructuredDataContainer;
 import com.viaversion.viaversion.api.minecraft.data.StructuredDataKey;
 import com.viaversion.viaversion.api.minecraft.item.HashedItem;
 import com.viaversion.viaversion.api.minecraft.item.Item;
-import com.viaversion.viaversion.api.minecraft.item.data.FilterableComponent;
 import com.viaversion.viaversion.api.minecraft.item.data.SuspiciousStewEffect;
-import com.viaversion.viaversion.api.minecraft.item.data.WrittenBook;
 import com.viaversion.viaversion.api.protocol.Protocol;
 import com.viaversion.viaversion.api.protocol.packet.ClientboundPacketType;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
@@ -98,6 +96,7 @@ public class StructuredItemRewriter<C extends ClientboundPacketType, S extends S
 
         handleRewritablesToClient(connection, dataContainer, itemHasher);
         handleItemDataComponentsToClient(connection, item, dataContainer);
+        dataContainer.removeUnmappedData();
 
         if (originalHashedItem != null) {
             storeOriginalHashedItemIfNeeded(connection, item, itemHasher, originalHashedItem); // has to be called AFTER all modifications - override handleItemDataComponentsToClient instead of this method if needed
@@ -298,6 +297,7 @@ public class StructuredItemRewriter<C extends ClientboundPacketType, S extends S
         handleRewritablesToServer(connection, item.dataContainer());
         restoreBackupData(item);
         handleItemDataComponentsToServer(connection, item, item.dataContainer());
+        item.dataContainer().removeUnmappedData();
         return item;
     }
 
@@ -317,7 +317,7 @@ public class StructuredItemRewriter<C extends ClientboundPacketType, S extends S
         }
 
         container.setIdLookup(protocol, mappedNames); // Necessary to be set before trying to add values to the container
-        container.updateIds(protocol, dataComponentMappings::getNewId);
+        container.updateIds(dataComponentMappings::getNewId);
     }
 
     /**
@@ -337,16 +337,6 @@ public class StructuredItemRewriter<C extends ClientboundPacketType, S extends S
             if (lore != null) {
                 for (final Tag tag : lore) {
                     protocol.getComponentRewriter().processTag(connection, tag);
-                }
-            }
-
-            final WrittenBook book = container.get(StructuredDataKey.WRITTEN_BOOK_CONTENT);
-            if (book != null) {
-                for (final FilterableComponent page : book.pages()) {
-                    protocol.getComponentRewriter().processTag(connection, page.raw());
-                    if (page.isFiltered()) {
-                        protocol.getComponentRewriter().processTag(connection, page.filtered());
-                    }
                 }
             }
         }

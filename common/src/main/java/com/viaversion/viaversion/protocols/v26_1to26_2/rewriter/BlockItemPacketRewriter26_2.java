@@ -19,7 +19,6 @@ package com.viaversion.viaversion.protocols.v26_1to26_2.rewriter;
 
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.data.StructuredDataContainer;
-import com.viaversion.viaversion.api.minecraft.data.version.StructuredDataKeys26_2;
 import com.viaversion.viaversion.api.minecraft.item.Item;
 import com.viaversion.viaversion.protocols.v1_21_11to26_1.packet.ClientboundPacket26_1;
 import com.viaversion.viaversion.protocols.v1_21_11to26_1.packet.ServerboundPacket26_1;
@@ -40,14 +39,13 @@ public final class BlockItemPacketRewriter26_2 extends StructuredItemRewriter<Cl
 
     @Override
     protected void handleItemDataComponentsToServer(final UserConnection connection, final Item item, final StructuredDataContainer container) {
-        downgradeData(protocol.mappedTypes().structuredDataKeys(), container);
+        downgradeData(container);
         super.handleItemDataComponentsToServer(connection, item, container);
     }
 
     public static void upgradeData(final StructuredDataContainer container) {
     }
 
-    public static void downgradeData(final StructuredDataKeys26_2 dataKeys, final StructuredDataContainer container) {
-        container.remove(dataKeys.sulfurCubeContent);
+    public static void downgradeData(final StructuredDataContainer container) {
     }
 }

@@ -84,12 +84,6 @@ import java.util.Set;
 
 public final class BlockItemPacketRewriter1_21_2 extends StructuredItemRewriter<ClientboundPacket1_21, ServerboundPacket1_21_2, Protocol1_21To1_21_2> {
 
-    public static final List<StructuredDataKey<?>> NEW_DATA_TO_REMOVE = List.of(
-        StructuredDataKey.REPAIRABLE, StructuredDataKey.ENCHANTABLE, StructuredDataKey.CONSUMABLE1_21_2,
-        StructuredDataKey.V1_21_2.useRemainder, StructuredDataKey.USE_COOLDOWN, StructuredDataKey.ITEM_MODEL,
-        StructuredDataKey.EQUIPPABLE1_21_2, StructuredDataKey.GLIDER, StructuredDataKey.TOOLTIP_STYLE,
-        StructuredDataKey.DEATH_PROTECTION1_21_2
-    );
     private static final int RECIPE_NOTIFICATION_FLAG = 1 << 0;
     private static final int RECIPE_HIGHLIGHT_FLAG = 1 << 1;
     private static final int RECIPE_INIT = 0;
@@ -441,16 +435,7 @@ public final class BlockItemPacketRewriter1_21_2 extends StructuredItemRewriter<
 
         super.handleItemToClient(connection, item);
 
-        // Handle food properties item manually here - the only protocol that has it
-        // The other way around it's handled by the super handleItemToServer method
         final StructuredDataContainer data = item.dataContainer();
-        final FoodProperties1_20_5 food = data.get(StructuredDataKey.FOOD1_21);
-        if (food != null && food.usingConvertsTo() != null) {
-            this.handleItemToClient(connection, food.usingConvertsTo());
-        }
-
-        updateItemData(item);
-
         final Enchantments enchantments = data.get(StructuredDataKey.ENCHANTMENTS1_20_5);
         if (enchantments != null && enchantments.size() != 0) {
             // Level 0 is no longer allowed
@@ -497,7 +482,6 @@ public final class BlockItemPacketRewriter1_21_2 extends StructuredItemRewriter<
         }
 
         super.handleItemToServer(connection, item);
-        downgradeItemData(item);
 
         final StructuredDataContainer dataContainer = item.dataContainer();
         final CompoundTag customData = dataContainer.get(StructuredDataKey.CUSTOM_DATA);
@@ -566,6 +550,26 @@ public final class BlockItemPacketRewriter1_21_2 extends StructuredItemRewriter<
         builder.append(primitive.getAsString());
         final JsonElement extra = object != null ? object.get("extra") : null;
         return extra == null || extra.isJsonArray() && appendPlainText(builder, extra);
+    }
+
+    @Override
+    protected void handleItemDataComponentsToClient(final UserConnection connection, final Item item, final StructuredDataContainer container) {
+        super.handleItemDataComponentsToClient(connection, item, container);
+
+        // Handle food properties item manually here - the only protocol that has it
+        // The other way around it's handled by the super handleItemToServer method
+        final FoodProperties1_20_5 food = container.get(StructuredDataKey.FOOD1_21);
+        if (food != null && food.usingConvertsTo() != null) {
+            this.handleItemToClient(connection, food.usingConvertsTo());
+        }
+
+        updateItemData(item);
+    }
+
+    @Override
+    protected void handleItemDataComponentsToServer(final UserConnection connection, final Item item, final StructuredDataContainer container) {
+        super.handleItemDataComponentsToServer(connection, item, container);
+        downgradeItemData(item);
     }
 
     public static void updateItemData(final Item item) {
@@ -675,6 +679,5 @@ public final class BlockItemPacketRewriter1_21_2 extends StructuredItemRewriter<
             }
             return null;
         });
-        dataContainer.remove(NEW_DATA_TO_REMOVE);
     }
 }

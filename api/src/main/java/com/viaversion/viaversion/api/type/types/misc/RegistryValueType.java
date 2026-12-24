@@ -27,17 +27,23 @@ import com.viaversion.viaversion.api.minecraft.codec.Ops;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.api.type.types.VarIntType;
 import com.viaversion.viaversion.util.Key;
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 
 public final class RegistryValueType extends VarIntType implements RegistryKey {
 
     private final Key registry;
     private final Key[] keys;
+    private final Object2IntMap<String> keyToId;
 
     public RegistryValueType(final Key registry, final String... keys) {
         this.registry = registry;
         this.keys = new Key[keys.length];
+        this.keyToId = new Object2IntOpenHashMap<>(keys.length);
+        this.keyToId.defaultReturnValue(-1);
         for (int i = 0; i < keys.length; i++) {
             this.keys[i] = Key.of(keys[i]);
+            this.keyToId.put(this.keys[i].minimized(), i);
         }
     }
 
@@ -52,6 +58,10 @@ public final class RegistryValueType extends VarIntType implements RegistryKey {
 
     public Key byId(final int id) {
         return keys[id];
+    }
+
+    public int idFromKey(final String identifier) {
+        return keyToId.getInt(Key.stripMinecraftNamespace(identifier));
     }
 
     @Override

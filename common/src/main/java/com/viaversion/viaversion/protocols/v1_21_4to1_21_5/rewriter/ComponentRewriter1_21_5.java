@@ -233,7 +233,7 @@ public final class ComponentRewriter1_21_5 extends JsonNBTComponentRewriter<Clie
             }
 
             final CompoundTag componentsTag = compoundContents.getCompoundTag("components");
-            handleShowItem(connection, compoundContents, componentsTag);
+            handleShowItem(connection, compoundContents);
 
             if (componentsTag != null) {
                 hoverEventTag.put("components", componentsTag);
