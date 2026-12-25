@@ -76,7 +76,7 @@ public final class EntityPacketRewriter1_18 extends EntityRewriter<ClientboundPa
                         }
 
                         final float temperature = element.getFloat("temperature");
-                        if (temperature <= 0.15F) {
+                        if (temperature <= 0.15F || temperature > 0.30F) {
                             continue;
                         }
 
