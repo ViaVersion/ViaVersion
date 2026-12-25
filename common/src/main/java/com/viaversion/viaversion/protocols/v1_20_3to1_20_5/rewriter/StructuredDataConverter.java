@@ -69,6 +69,7 @@ import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Map;
+import java.util.StringJoiner;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 public final class StructuredDataConverter {
@@ -734,6 +735,7 @@ public final class StructuredDataConverter {
 
     private void convertBlockPredicates(final CompoundTag tag, final AdventureModePredicate data, final String key, final int hideFlag) {
         final ListTag<StringTag> predicatedListTag = new ListTag<>(StringTag.class);
+        int length = 0;
         for (final BlockPredicate predicate : data.predicates()) {
             final HolderSet holders = predicate.holderSet();
             if (holders == null) {
@@ -743,9 +745,10 @@ public final class StructuredDataConverter {
                 }
                 continue;
             }
+
+            final String conditions = serializeBlockConditions(predicate);
             if (holders.hasTagKey()) {
-                final String tagKey = "#" + holders.tagKey();
-                predicatedListTag.add(serializeBlockPredicate(predicate, tagKey));
+                predicatedListTag.add(new StringTag("#" + holders.tagKey() + conditions));
             } else {
                 for (final int id : holders.ids()) {
                     final String name = Protocol1_20_3To1_20_5.MAPPINGS.blockName(id);
@@ -755,7 +758,13 @@ public final class StructuredDataConverter {
                         }
                         continue;
                     }
-                    predicatedListTag.add(serializeBlockPredicate(predicate, name));
+
+                    length += name.length() + conditions.length();
+                    if (length > 128 * 1024) {
+                        break;
+                    }
+
+                    predicatedListTag.add(new StringTag(name + conditions));
                 }
             }
         }
@@ -766,21 +775,22 @@ public final class StructuredDataConverter {
         }
     }
 
-    private StringTag serializeBlockPredicate(final BlockPredicate predicate, final String identifier) {
-        final StringBuilder builder = new StringBuilder(identifier);
+    private String serializeBlockConditions(final BlockPredicate predicate) {
+        final StringBuilder builder = new StringBuilder();
         if (predicate.propertyMatchers() != null) {
+            final StringJoiner properties = new StringJoiner(",", "[", "]").setEmptyValue("");
             for (final StatePropertyMatcher matcher : predicate.propertyMatchers()) {
                 // Ranges were introduced in 1.20.5, so only handle the simple case
                 if (matcher.matcher().isLeft()) {
-                    builder.append(matcher.name()).append('=');
-                    builder.append(matcher.matcher().left());
+                    properties.add(matcher.name() + "=" + matcher.matcher().left());
                 }
             }
+            builder.append(properties);
         }
         if (predicate.tag() != null) {
             builder.append(predicate.tag());
         }
-        return new StringTag(builder.toString());
+        return builder.toString();
     }
 
     private CompoundTag convertExplosion(final FireworkExplosion explosion) {
