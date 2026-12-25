@@ -180,6 +180,7 @@ public class ConfigurationState implements StorableObject {
         queuedJoinGame = false;
         brandQueued = false;
         queuedServerboundBytes = 0;
+        queuedServerboundPackets = 0;
     }
 
     public boolean queuedOrSentJoinGame() {

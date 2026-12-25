@@ -370,6 +370,11 @@ public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket
         final byte[] clientKey = wrapper.read(Types.BYTE_ARRAY_PRIMITIVE);
         final byte[] signature = wrapper.read(Types.KEY_SIGNATURE_BYTES);
         final ProtocolStorables26_4 storables = user.storables(this);
+        if (storables.hasPendingEncryptionKey()) {
+            disconnect(user, "Unexpected key response");
+            return;
+        }
+
         final ProtocolStorables26_4.KeyExchange keyExchange = Objects.requireNonNull(storables.keyExchange(), "Not in key exchange");
         final String username = Objects.requireNonNull(storables.username(), "Player name not initialized");
         try {
