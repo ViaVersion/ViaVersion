@@ -32,10 +32,11 @@ public final class ScheduledTask implements Task {
 
     @Override
     public TaskStatus status() {
-        if (future.getDelay(TimeUnit.MILLISECONDS) > 0) {
-            return TaskStatus.SCHEDULED;
+        if (future.isDone()) {
+            return TaskStatus.STOPPED;
         }
-        return future.isDone() ? TaskStatus.STOPPED : TaskStatus.RUNNING;
+        return future.getDelay(TimeUnit.MILLISECONDS) > 0
+            ? TaskStatus.SCHEDULED : TaskStatus.RUNNING;
     }
 
     @Override
