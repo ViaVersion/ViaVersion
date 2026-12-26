@@ -329,7 +329,7 @@ public record StructuredDataKey<T>(String identifier, Type<T> type) {
      * @param since      version this type was added/changed in
      * @return newly registered key
      */
-    private static <T> StructuredDataKey<T> register(final String identifier, final Type<T> type, final ProtocolVersion since) {
+    public static <T> StructuredDataKey<T> register(final String identifier, final Type<T> type, final ProtocolVersion since) {
         final StructuredDataKey<T> key = new StructuredDataKey<>(identifier, type);
         final StructuredDataKey<?> previous = KEYS.computeIfAbsent(key.identifier, $ -> new TreeMap<>()).put(since, key);
         Preconditions.checkArgument(previous == null, "Data component %s already has a key in %s", key.identifier, since);
