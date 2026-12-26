@@ -31,13 +31,13 @@ import com.viaversion.viaversion.api.protocol.packet.Direction;
 import com.viaversion.viaversion.api.protocol.packet.PacketTracker;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
 import com.viaversion.viaversion.api.type.Types;
-import com.viaversion.viaversion.api.type.types.VarIntType;
 import com.viaversion.viaversion.exception.CancelException;
 import com.viaversion.viaversion.exception.InformativeException;
 import com.viaversion.viaversion.protocol.packet.PacketWrapperImpl;
 import com.viaversion.viaversion.util.ChatColorUtil;
 import com.viaversion.viaversion.util.NestingLimiter;
 import io.netty.buffer.ByteBuf;
+import io.netty.buffer.ByteBufAllocator;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelHandler;
@@ -422,42 +422,32 @@ public class UserConnectionImpl implements UserConnection {
     }
 
     @Override
-    public void transformClientbound(ByteBuf buf, Function<Throwable, CodecException> cancelSupplier) throws InformativeException, CodecException {
-        transform(buf, Direction.CLIENTBOUND, cancelSupplier);
-    }
-
-    @Override
-    public void transformServerbound(ByteBuf buf, Function<Throwable, CodecException> cancelSupplier) throws InformativeException, CodecException {
-        transform(buf, Direction.SERVERBOUND, cancelSupplier);
-    }
-
-    @Override
-    public void transformOutgoing(final ByteBuf buf, final Function<Throwable, CodecException> cancelSupplier) throws InformativeException, CodecException {
+    public ByteBuf transformOutgoing(final ByteBufAllocator allocator, final ByteBuf buf, final Function<Throwable, CodecException> cancelSupplier) throws InformativeException, CodecException {
+        final Direction direction = clientSide ? Direction.SERVERBOUND : Direction.CLIENTBOUND;
         if (!inEventLoop()) {
-            UserConnection.super.transformOutgoing(buf, cancelSupplier);
-            return;
+            return transform(allocator, buf, direction, cancelSupplier);
         }
 
         final boolean wasTransforming = transforming;
         transforming = true;
         try {
-            UserConnection.super.transformOutgoing(buf, cancelSupplier);
+            return transform(allocator, buf, direction, cancelSupplier);
         } finally {
             transforming = wasTransforming;
         }
     }
 
     @Override
-    public void transformIncoming(final ByteBuf buf, final Function<Throwable, CodecException> cancelSupplier) throws InformativeException, CodecException {
+    public ByteBuf transformIncoming(final ByteBufAllocator allocator, final ByteBuf buf, final Function<Throwable, CodecException> cancelSupplier) throws InformativeException, CodecException {
+        final Direction direction = clientSide ? Direction.CLIENTBOUND : Direction.SERVERBOUND;
         if (transforming || !inEventLoop()) {
-            UserConnection.super.transformIncoming(buf, cancelSupplier);
-            return;
+            return transform(allocator, buf, direction, cancelSupplier);
         }
 
         transforming = true;
         pendingFlush = false; // May still be set from an outgoing packet, which is flushed by its caller
         try {
-            UserConnection.super.transformIncoming(buf, cancelSupplier);
+            return transform(allocator, buf, direction, cancelSupplier);
         } finally {
             transforming = false;
             if (pendingFlush) {
@@ -466,15 +456,17 @@ public class UserConnectionImpl implements UserConnection {
         }
     }
 
-    private void transform(ByteBuf buf, Direction direction, Function<Throwable, CodecException> cancelSupplier) throws InformativeException, CodecException {
+    private ByteBuf transform(ByteBufAllocator allocator, ByteBuf buf, Direction direction, Function<Throwable, CodecException> cancelSupplier) throws InformativeException, CodecException {
         if (!buf.isReadable()) {
-            return;
+            return buf.retain();
         }
 
+        final int readerIndex = buf.readerIndex();
+        final int bytes = buf.readableBytes();
         final int id = Types.VAR_INT.readPrimitive(buf);
         if (id == PacketWrapper.PASSTHROUGH_ID && buf.readableBytes() >= Long.BYTES) {
             if (removePassthroughToken(buf.readLong())) {
-                return;
+                return buf.retain();
             }
 
             // Move reader back and treat it like a regular packet
@@ -493,51 +485,32 @@ public class UserConnectionImpl implements UserConnection {
             NestingLimiter.setMaxDepth(previousMaxDepth);
         }
 
-        writeToBuffer(wrapper, buf, id, valuesReaderIndex);
+        final ByteBuf output;
+        if (wrapper.getId() == id && buf.readerIndex() == valuesReaderIndex && wrapper.areStoredPacketValuesEmpty()) {
+            // No changes needed, pass on the original
+            output = buf.readerIndex(readerIndex).retain();
+        } else {
+            // Leave some room for packets that become *slightly* larger, so a few extra fields do not require reallocating and copying
+            output = allocator.buffer(bytes + 16);
+            try {
+                wrapper.writeToBuffer(output);
+            } catch (final Throwable t) {
+                output.release();
+                throw t;
+            }
+        }
 
         if (wrapper.hasFollowUpPackets()) {
             // The caller would only write the buffer after the follow-up packets, so send it here and cancel the original
             if (direction == Direction.CLIENTBOUND) {
-                sendRawPacket(buf.retain());
+                sendRawPacket(output);
             } else {
-                sendRawPacketToServer(buf.retain());
+                sendRawPacketToServer(output);
             }
             wrapper.sendFollowUpPackets();
             throw cancelSupplier.apply(null);
         }
-    }
-
-    private void writeToBuffer(final PacketWrapperImpl wrapper, final ByteBuf buf, final int originalId, final int originalReaderIndex) {
-        final int remainingBytes = buf.readableBytes();
-        if (buf.readerIndex() == originalReaderIndex && wrapper.areStoredPacketValuesEmpty()) {
-            if (wrapper.getId() == originalId) {
-                // No changes needed; just set the reader and writer indexes and we're done
-                buf.setIndex(0, originalReaderIndex + remainingBytes);
-                return;
-            }
-            if (VarIntType.varIntLength(wrapper.getId()) == VarIntType.varIntLength(originalId)) {
-                // If the var int encoded length is the same, simply replace the id at the head
-                buf.setIndex(0, 0);
-                Types.VAR_INT.writePrimitive(buf, wrapper.getId());
-                buf.writerIndex(originalReaderIndex + remainingBytes);
-                return;
-            }
-        }
-
-        // Instead of allocating a possible unnecessarily large buffer to write the wrapper contents to,
-        // only allocate the remaining bytes and write the rest to the original buf's head directly.
-        final ByteBuf remainingBuf = buf.alloc().buffer(remainingBytes, remainingBytes);
-        try {
-            // Copy before modifying the buffer
-            remainingBuf.writeBytes(buf, remainingBytes);
-
-            // Reset indexes, write wrapper contents, then the unread bytes
-            buf.setIndex(0, 0);
-            wrapper.writeProcessedValues(buf);
-            buf.writeBytes(remainingBuf);
-        } finally {
-            remainingBuf.release();
-        }
+        return output;
     }
 
     @Override

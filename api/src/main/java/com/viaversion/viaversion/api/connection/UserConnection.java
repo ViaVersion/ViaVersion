@@ -33,6 +33,7 @@ import com.viaversion.viaversion.api.protocol.packet.PacketTracker;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
 import com.viaversion.viaversion.exception.InformativeException;
 import io.netty.buffer.ByteBuf;
+import io.netty.buffer.ByteBufAllocator;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;
 import io.netty.handler.codec.CodecException;
@@ -281,51 +282,80 @@ public interface UserConnection {
     boolean shouldTransformPacket();
 
     /**
-     * Transforms the clientbound packet contained in ByteBuf.
+     * Transforms an outgoing packet, clientbound on the server side and serverbound on the client side.
+     * <p>
+     * The given buffer is only read from.
      *
-     * @param buf            ByteBuf with packet id and packet contents
+     * @param allocator      allocator for the returned buffer
+     * @param buf            buffer with packet id and packet contents
      * @param cancelSupplier function called with original CancelException for generating the Exception when the packet is cancelled
+     * @return buffer with the transformed packet to be released by the caller, or the retained given buffer if nothing changed
      * @throws CodecException       if the packet should be cancelled (by netty)
      * @throws InformativeException if packet transforming failed
      */
-    void transformClientbound(ByteBuf buf, Function<Throwable, CodecException> cancelSupplier) throws InformativeException;
+    ByteBuf transformOutgoing(ByteBufAllocator allocator, ByteBuf buf, Function<Throwable, CodecException> cancelSupplier) throws InformativeException;
 
     /**
-     * Transforms the serverbound packet contained in ByteBuf.
+     * Transforms an incoming packet, serverbound on the server side and clientbound on the client side.
+     * <p>
+     * The given buffer is only read from.
      *
-     * @param buf            ByteBuf with packet id and packet contents
-     * @param cancelSupplier Function called with original CancelException for generating the Exception used when
-     *                       packet is cancelled
+     * @param allocator      allocator for the returned buffer
+     * @param buf            buffer with packet id and packet contents
+     * @param cancelSupplier function called with original CancelException for generating the Exception when the packet is cancelled
+     * @return buffer with the transformed packet to be released by the caller, or the retained given buffer if nothing changed
      * @throws CodecException       if the packet should be cancelled (by netty)
      * @throws InformativeException if packet transforming failed
      */
-    void transformServerbound(ByteBuf buf, Function<Throwable, CodecException> cancelSupplier) throws InformativeException;
+    ByteBuf transformIncoming(ByteBufAllocator allocator, ByteBuf buf, Function<Throwable, CodecException> cancelSupplier) throws InformativeException;
 
     /**
-     * Transforms the packet depending on whether the connection is clientside or not.
-     *
-     * @see #transformClientbound(ByteBuf, Function)
-     * @see #transformServerbound(ByteBuf, Function)
+     * @deprecated use {@link #transformOutgoing(ByteBufAllocator, ByteBuf, Function)} or {@link #transformIncoming(ByteBufAllocator, ByteBuf, Function)}
      */
-    default void transformOutgoing(ByteBuf buf, Function<Throwable, CodecException> cancelSupplier) throws InformativeException {
+    @Deprecated(forRemoval = true)
+    default void transformClientbound(ByteBuf buf, Function<Throwable, CodecException> cancelSupplier) throws InformativeException {
         if (isClientSide()) {
-            transformServerbound(buf, cancelSupplier);
+            transformIncoming(buf, cancelSupplier);
         } else {
-            transformClientbound(buf, cancelSupplier);
+            transformOutgoing(buf, cancelSupplier);
         }
     }
 
     /**
-     * Transforms the packet depending on whether the connection is clientside or not.
-     *
-     * @see #transformClientbound(ByteBuf, Function)
-     * @see #transformServerbound(ByteBuf, Function)
+     * @deprecated use {@link #transformOutgoing(ByteBufAllocator, ByteBuf, Function)} or {@link #transformIncoming(ByteBufAllocator, ByteBuf, Function)}
      */
-    default void transformIncoming(ByteBuf buf, Function<Throwable, CodecException> cancelSupplier) throws InformativeException {
+    @Deprecated(forRemoval = true)
+    default void transformServerbound(ByteBuf buf, Function<Throwable, CodecException> cancelSupplier) throws InformativeException {
         if (isClientSide()) {
-            transformClientbound(buf, cancelSupplier);
+            transformOutgoing(buf, cancelSupplier);
         } else {
-            transformServerbound(buf, cancelSupplier);
+            transformIncoming(buf, cancelSupplier);
+        }
+    }
+
+    /**
+     * @deprecated use {@link #transformOutgoing(ByteBufAllocator, ByteBuf, Function)} to avoid extra copies
+     */
+    @Deprecated(forRemoval = true)
+    default void transformOutgoing(ByteBuf buf, Function<Throwable, CodecException> cancelSupplier) throws InformativeException {
+        writeBack(transformOutgoing(buf.alloc(), buf, cancelSupplier), buf);
+    }
+
+    /**
+     * @deprecated use {@link #transformIncoming(ByteBufAllocator, ByteBuf, Function)} to avoid extra copies
+     */
+    @Deprecated(forRemoval = true)
+    default void transformIncoming(ByteBuf buf, Function<Throwable, CodecException> cancelSupplier) throws InformativeException {
+        writeBack(transformIncoming(buf.alloc(), buf, cancelSupplier), buf);
+    }
+
+    private static void writeBack(ByteBuf transformed, ByteBuf buf) {
+        try {
+            if (transformed != buf) {
+                buf.clear().writeBytes(transformed);
+            }
+        } finally {
+            transformed.release();
         }
     }
 

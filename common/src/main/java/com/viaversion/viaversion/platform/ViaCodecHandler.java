@@ -22,7 +22,6 @@ import com.viaversion.viaversion.api.platform.ViaChannelHandler;
 import com.viaversion.viaversion.exception.CancelCodecException;
 import com.viaversion.viaversion.exception.CancelDecoderException;
 import com.viaversion.viaversion.exception.CancelEncoderException;
-import com.viaversion.viaversion.util.ByteBufUtil;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelPromise;
@@ -50,13 +49,7 @@ public class ViaCodecHandler extends MessageToMessageCodec<ByteBuf, ByteBuf> imp
             return;
         }
 
-        final ByteBuf transformedBuf = ByteBufUtil.copy(ctx.alloc(), in);
-        try {
-            this.connection.transformOutgoing(transformedBuf, CancelEncoderException::generate);
-            out.add(transformedBuf.retain());
-        } finally {
-            transformedBuf.release();
-        }
+        out.add(this.connection.transformOutgoing(ctx.alloc(), in, CancelEncoderException::generate));
     }
 
     @Override
@@ -69,13 +62,7 @@ public class ViaCodecHandler extends MessageToMessageCodec<ByteBuf, ByteBuf> imp
             return;
         }
 
-        final ByteBuf transformedBuf = ByteBufUtil.copy(ctx.alloc(), in);
-        try {
-            this.connection.transformIncoming(transformedBuf, CancelDecoderException::generate);
-            out.add(transformedBuf.retain());
-        } finally {
-            transformedBuf.release();
-        }
+        out.add(this.connection.transformIncoming(ctx.alloc(), in, CancelDecoderException::generate));
     }
 
     @Override

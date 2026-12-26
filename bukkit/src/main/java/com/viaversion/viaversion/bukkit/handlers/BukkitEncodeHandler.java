@@ -25,7 +25,6 @@ import com.viaversion.viaversion.exception.CancelCodecException;
 import com.viaversion.viaversion.exception.CancelEncoderException;
 import com.viaversion.viaversion.exception.InformativeException;
 import com.viaversion.viaversion.platform.ViaEncodeHandler;
-import com.viaversion.viaversion.util.ByteBufUtil;
 import com.viaversion.viaversion.util.PipelineUtil;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandler;
@@ -34,6 +33,7 @@ import io.netty.channel.ChannelPipeline;
 import io.netty.handler.codec.ByteToMessageDecoder;
 import io.netty.handler.codec.MessageToByteEncoder;
 import java.util.List;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 @ChannelHandler.Sharable
 public final class BukkitEncodeHandler extends ViaEncodeHandler {
@@ -54,26 +54,36 @@ public final class BukkitEncodeHandler extends ViaEncodeHandler {
             return;
         }
 
-        final ByteBuf transformedBuf = ByteBufUtil.copy(ctx.alloc(), bytebuf);
-        try {
-            final boolean needsCompression = !handledCompression && connection.getProtocolInfo().compressionEnabled() && handleCompressionOrder(ctx, transformedBuf);
-            connection.transformOutgoing(transformedBuf, CancelEncoderException::generate);
-            if (needsCompression) {
-                recompress(ctx, transformedBuf);
-            }
+        final ByteBuf decompressed = !handledCompression && connection.getProtocolInfo().compressionEnabled() ? handleCompressionOrder(ctx, bytebuf) : null;
+        if (decompressed == null) {
+            out.add(connection.transformOutgoing(ctx.alloc(), bytebuf, CancelEncoderException::generate));
+            return;
+        }
 
-            out.add(transformedBuf.retain());
+        final ByteBuf transformedBuf;
+        try {
+            transformedBuf = connection.transformOutgoing(ctx.alloc(), decompressed, CancelEncoderException::generate);
+        } finally {
+            decompressed.release();
+        }
+        try {
+            out.add(compress(ctx, transformedBuf));
         } finally {
             transformedBuf.release();
         }
     }
 
-    private boolean handleCompressionOrder(final ChannelHandlerContext ctx, final ByteBuf buf) throws Exception {
+    /**
+     * Moves the Via handlers behind the compression handlers if necessary.
+     *
+     * @return the decompressed packet if it was already compressed due to the bad order, else null
+     */
+    private @Nullable ByteBuf handleCompressionOrder(final ChannelHandlerContext ctx, final ByteBuf buf) throws Exception {
         final ChannelPipeline pipeline = ctx.pipeline();
         final List<String> names = pipeline.names();
         final int compressorIndex = names.indexOf(BukkitChannelInitializer.MINECRAFT_COMPRESSOR);
         if (compressorIndex == -1) {
-            return false;
+            return null;
         }
 
         handledCompression = true;
@@ -81,26 +91,21 @@ public final class BukkitEncodeHandler extends ViaEncodeHandler {
         if (compressorIndex > names.indexOf(injector.getEncoderName())) {
             // Need to decompress this packet due to bad order
             final ByteBuf decompressed = (ByteBuf) PipelineUtil.callDecode((ByteToMessageDecoder) pipeline.get(BukkitChannelInitializer.MINECRAFT_DECOMPRESSOR), ctx, buf).get(0);
-            try {
-                buf.clear().writeBytes(decompressed);
-            } finally {
-                decompressed.release();
-            }
-
             pipeline.addAfter(BukkitChannelInitializer.MINECRAFT_COMPRESSOR, injector.getEncoderName(), pipeline.remove(injector.getEncoderName()));
             pipeline.addAfter(BukkitChannelInitializer.MINECRAFT_DECOMPRESSOR, injector.getDecoderName(), pipeline.remove(injector.getDecoderName()));
-            return true;
+            return decompressed;
         }
-        return false;
+        return null;
     }
 
-    private void recompress(final ChannelHandlerContext ctx, final ByteBuf buf) throws Exception {
+    private ByteBuf compress(final ChannelHandlerContext ctx, final ByteBuf buf) throws Exception {
         final ByteBuf compressed = ctx.alloc().buffer();
         try {
             PipelineUtil.callEncode((MessageToByteEncoder<ByteBuf>) ctx.pipeline().get(BukkitChannelInitializer.MINECRAFT_COMPRESSOR), ctx, buf, compressed);
-            buf.clear().writeBytes(compressed);
-        } finally {
+            return compressed;
+        } catch (final Throwable t) {
             compressed.release();
+            throw t;
         }
     }
 

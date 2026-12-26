@@ -322,7 +322,7 @@ public class PacketWrapperImpl implements PacketWrapper {
     @Override
     public void clearInputBuffer() {
         if (inputBuffer != null) {
-            inputBuffer.clear();
+            inputBuffer.skipBytes(inputBuffer.readableBytes()); // Keep the writer index, the buffer may be shared
         }
         end = readIndex; // :(
     }
