@@ -74,6 +74,14 @@ public class UserConnectionImpl implements UserConnection {
     private final boolean clientSide;
     private boolean active = true;
     private boolean pendingDisconnect;
+    /**
+     * Whether a packet is currently being transformed, only set and used on the event loop.
+     */
+    private boolean transforming;
+    /**
+     * Whether packets written while transforming still need to be flushed.
+     */
+    private boolean pendingFlush;
 
     /**
      * Creates a UserConnection. When it's a client-side connection, some method behaviors are modified.
@@ -255,8 +263,21 @@ public class UserConnectionImpl implements UserConnection {
             context.fireChannelRead(packet);
             return channel.newSucceededFuture();
         } else {
-            return context.writeAndFlush(packet);
+            return write(context, packet);
         }
+    }
+
+    private ChannelFuture write(final ChannelHandlerContext context, final ByteBuf packet) {
+        if (transforming && inEventLoop()) {
+            // Flushed once after transforming the current packet
+            pendingFlush = true;
+            return context.write(packet);
+        }
+        return context.writeAndFlush(packet);
+    }
+
+    private boolean inEventLoop() {
+        return channel != null && channel.eventLoop().inEventLoop();
     }
 
     @Override
@@ -356,10 +377,10 @@ public class UserConnectionImpl implements UserConnection {
 
     private void sendRawPacketToServerClientSide(final ByteBuf packet, final boolean currentThread) {
         if (currentThread) {
-            writeAndFlush(packet);
+            writeToServer(packet);
         } else {
             try {
-                channel.eventLoop().execute(() -> writeAndFlush(packet));
+                channel.eventLoop().execute(() -> writeToServer(packet));
             } catch (Throwable e) {
                 e.printStackTrace();
                 packet.release(); // Couldn't schedule
@@ -367,13 +388,13 @@ public class UserConnectionImpl implements UserConnection {
         }
     }
 
-    private void writeAndFlush(final ByteBuf buf) {
+    private void writeToServer(final ByteBuf buf) {
         final ChannelHandlerContext context = channel.pipeline().context(Via.getManager().getInjector().getEncoderName());
         if (context == null) {
             buf.release();
             return;
         }
-        context.writeAndFlush(buf);
+        write(context, buf);
     }
 
     @Override
@@ -410,6 +431,41 @@ public class UserConnectionImpl implements UserConnection {
         transform(buf, Direction.SERVERBOUND, cancelSupplier);
     }
 
+    @Override
+    public void transformOutgoing(final ByteBuf buf, final Function<Throwable, CodecException> cancelSupplier) throws InformativeException, CodecException {
+        if (!inEventLoop()) {
+            UserConnection.super.transformOutgoing(buf, cancelSupplier);
+            return;
+        }
+
+        final boolean wasTransforming = transforming;
+        transforming = true;
+        try {
+            UserConnection.super.transformOutgoing(buf, cancelSupplier);
+        } finally {
+            transforming = wasTransforming;
+        }
+    }
+
+    @Override
+    public void transformIncoming(final ByteBuf buf, final Function<Throwable, CodecException> cancelSupplier) throws InformativeException, CodecException {
+        if (transforming || !inEventLoop()) {
+            UserConnection.super.transformIncoming(buf, cancelSupplier);
+            return;
+        }
+
+        transforming = true;
+        pendingFlush = false; // May still be set from an outgoing packet, which is flushed by its caller
+        try {
+            UserConnection.super.transformIncoming(buf, cancelSupplier);
+        } finally {
+            transforming = false;
+            if (pendingFlush) {
+                channel.flush(); // Nothing else flushes packets written while handling an incoming one
+            }
+        }
+    }
+
     private void transform(ByteBuf buf, Direction direction, Function<Throwable, CodecException> cancelSupplier) throws InformativeException, CodecException {
         if (!buf.isReadable()) {
             return;
@@ -431,12 +487,24 @@ public class UserConnectionImpl implements UserConnection {
         try {
             protocolInfo.getPipeline().transform(direction, protocolInfo.getState(direction), wrapper);
         } catch (final CancelException ex) {
+            wrapper.sendFollowUpPackets();
             throw cancelSupplier.apply(ex);
         } finally {
             NestingLimiter.setMaxDepth(previousMaxDepth);
         }
 
         writeToBuffer(wrapper, buf, id, valuesReaderIndex);
+
+        if (wrapper.hasFollowUpPackets()) {
+            // The caller would only write the buffer after the follow-up packets, so send it here and cancel the original
+            if (direction == Direction.CLIENTBOUND) {
+                sendRawPacket(buf.retain());
+            } else {
+                sendRawPacketToServer(buf.retain());
+            }
+            wrapper.sendFollowUpPackets();
+            throw cancelSupplier.apply(null);
+        }
     }
 
     private void writeToBuffer(final PacketWrapperImpl wrapper, final ByteBuf buf, final int originalId, final int originalReaderIndex) {

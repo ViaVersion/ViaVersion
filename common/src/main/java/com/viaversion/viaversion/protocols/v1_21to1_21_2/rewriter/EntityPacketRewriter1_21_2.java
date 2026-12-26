@@ -169,23 +169,21 @@ public final class EntityPacketRewriter1_21_2 extends EntityRewriter<Clientbound
                     bundleStart.send(Protocol1_21To1_21_2.class);
                 }
 
-                wrapper.send(Protocol1_21To1_21_2.class);
-                wrapper.cancel();
-
                 final PacketWrapper entityDataPacket = wrapper.create(ClientboundPackets1_21_2.SET_ENTITY_DATA);
                 entityDataPacket.write(Types.VAR_INT, entityTracker.clientEntityId()); // Entity id
                 final List<EntityData> entityData = new ArrayList<>();
                 entityData.add(new EntityData(6 /*pose*/, VersionedTypes.V1_21_2.entityDataTypes.poseType, 0 /*standing*/));
                 entityData.add(new EntityData(9 /*health*/, VersionedTypes.V1_21_2.entityDataTypes.floatType, (float) entityTracker.playerMaxHealthAttributeValue()));
                 entityDataPacket.write(VersionedTypes.V1_21_2.entityDataList, entityData);
-                entityDataPacket.send(Protocol1_21To1_21_2.class);
+                entityDataPacket.sendAfter(wrapper, Protocol1_21To1_21_2.class);
 
                 final int teleportId = ThreadLocalRandom.current().nextInt();
                 storables.teleportAckCancelStorage().cancelTeleportId(teleportId);
 
                 final PlayerPositionStorage positionStorage = storables.playerPositionStorage();
                 if (positionStorage != null) {
-                    positionStorage.sendPing(wrapper.user(), ThreadLocalRandom.current().nextInt());
+                    positionStorage.createPing(wrapper.user(), ThreadLocalRandom.current().nextInt())
+                        .sendAfter(wrapper, Protocol1_21To1_21_2.class);
                 }
 
                 final PacketWrapper positionPacket = wrapper.create(ClientboundPackets1_21_2.PLAYER_POSITION);
@@ -199,11 +197,11 @@ public final class EntityPacketRewriter1_21_2 extends EntityRewriter<Clientbound
                 positionPacket.write(Types.FLOAT, -180F); // Y rot
                 positionPacket.write(Types.FLOAT, 0F); // X rot
                 positionPacket.write(Types.INT, 0b00000111); // Relative arguments
-                positionPacket.send(Protocol1_21To1_21_2.class);
+                positionPacket.sendAfter(wrapper, Protocol1_21To1_21_2.class);
 
                 if (!isBundling) {
                     final PacketWrapper bundleEnd = wrapper.create(ClientboundPackets1_21_2.BUNDLE_DELIMITER);
-                    bundleEnd.send(Protocol1_21To1_21_2.class);
+                    bundleEnd.sendAfter(wrapper, Protocol1_21To1_21_2.class);
                 }
             }
         });
@@ -251,13 +249,11 @@ public final class EntityPacketRewriter1_21_2 extends EntityRewriter<Clientbound
                 bundleStart.send(Protocol1_21To1_21_2.class);
             }
 
-            positionStorage.sendPing(wrapper.user(), ThreadLocalRandom.current().nextInt());
-            wrapper.send(Protocol1_21To1_21_2.class);
-            wrapper.cancel();
+            positionStorage.createPing(wrapper.user(), ThreadLocalRandom.current().nextInt()).send(Protocol1_21To1_21_2.class);
 
             if (!isBundling) {
                 final PacketWrapper bundleEnd = wrapper.create(ClientboundPackets1_21_2.BUNDLE_DELIMITER);
-                bundleEnd.send(Protocol1_21To1_21_2.class);
+                bundleEnd.sendAfter(wrapper, Protocol1_21To1_21_2.class);
             }
         });
 
@@ -403,13 +399,11 @@ public final class EntityPacketRewriter1_21_2 extends EntityRewriter<Clientbound
                 return;
             }
 
-            wrapper.sendToServer(Protocol1_21To1_21_2.class);
-            wrapper.cancel();
             final PacketWrapper playerInput = wrapper.create(ServerboundPackets1_20_5.PLAYER_INPUT);
             playerInput.write(Types.FLOAT, vehicleStorage.sidewaysMovement());
             playerInput.write(Types.FLOAT, vehicleStorage.forwardMovement());
             playerInput.write(Types.BYTE, vehicleStorage.flags());
-            playerInput.sendToServer(Protocol1_21To1_21_2.class);
+            playerInput.sendAfter(wrapper, Protocol1_21To1_21_2.class);
         });
         protocol.registerServerbound(ServerboundPackets1_21_2.MOVE_PLAYER_STATUS_ONLY, wrapper -> {
             final ProtocolStorables1_21_2 storables = wrapper.user().storables(protocol);
@@ -437,9 +431,7 @@ public final class EntityPacketRewriter1_21_2 extends EntityRewriter<Clientbound
             }
             if (playerPositionStorage != null && playerPositionStorage.checkHasPlayerPosition()) {
                 // Send move player after accept teleportation
-                wrapper.sendToServer(Protocol1_21To1_21_2.class);
-                wrapper.cancel();
-                playerPositionStorage.sendMovePlayerPosRot(wrapper.user());
+                playerPositionStorage.sendMovePlayerPosRotAfter(wrapper);
             }
         });
     }

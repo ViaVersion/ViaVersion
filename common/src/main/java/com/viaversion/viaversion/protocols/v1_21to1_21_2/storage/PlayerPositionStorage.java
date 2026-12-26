@@ -32,13 +32,13 @@ public class PlayerPositionStorage {
     private boolean captureNextPlayerPositionPacket;
     private PlayerPosition playerPosition;
 
-    public void sendPing(final UserConnection connection, final int id) {
+    public PacketWrapper createPing(final UserConnection connection, final int id) {
         if (!this.pendingPongs.add(id)) {
             throw new IllegalStateException("Pong already pending for id " + id);
         }
         final PacketWrapper ping = PacketWrapper.create(ClientboundPackets1_21_2.PING, connection);
         ping.write(Types.INT, id); // id
-        ping.send(Protocol1_21To1_21_2.class);
+        return ping;
     }
 
     public boolean checkPong(final int id) {
@@ -74,15 +74,15 @@ public class PlayerPositionStorage {
         }
     }
 
-    public void sendMovePlayerPosRot(final UserConnection user) {
-        final PacketWrapper movePlayerPosRot = PacketWrapper.create(ServerboundPackets1_20_5.MOVE_PLAYER_POS_ROT, user);
+    public void sendMovePlayerPosRotAfter(final PacketWrapper wrapper) {
+        final PacketWrapper movePlayerPosRot = wrapper.create(ServerboundPackets1_20_5.MOVE_PLAYER_POS_ROT);
         movePlayerPosRot.write(Types.DOUBLE, this.playerPosition.x); // X
         movePlayerPosRot.write(Types.DOUBLE, this.playerPosition.y); // Y
         movePlayerPosRot.write(Types.DOUBLE, this.playerPosition.z); // Z
         movePlayerPosRot.write(Types.FLOAT, this.playerPosition.yaw); // Yaw
         movePlayerPosRot.write(Types.FLOAT, this.playerPosition.pitch); // Pitch
         movePlayerPosRot.write(Types.BOOLEAN, this.playerPosition.onGround); // On Ground
-        movePlayerPosRot.sendToServer(Protocol1_21To1_21_2.class);
+        movePlayerPosRot.sendAfter(wrapper, Protocol1_21To1_21_2.class);
         this.reset();
     }
 

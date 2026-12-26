@@ -25,6 +25,7 @@ import com.viaversion.viaversion.util.ByteBufUtil;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelPromise;
 import io.netty.handler.codec.MessageToMessageEncoder;
 import java.util.List;
 
@@ -55,6 +56,18 @@ public class ViaEncodeHandler extends MessageToMessageEncoder<ByteBuf> implement
             out.add(transformedBuf.retain());
         } finally {
             transformedBuf.release();
+        }
+    }
+
+    @Override
+    public void write(final ChannelHandlerContext ctx, final Object msg, final ChannelPromise promise) throws Exception {
+        try {
+            super.write(ctx, msg, promise);
+        } catch (final CancelEncoderException e) {
+            if (!ctx.channel().isOpen()) {
+                throw e;
+            }
+            promise.trySuccess(); // Intentionally dropped or replaced
         }
     }
 

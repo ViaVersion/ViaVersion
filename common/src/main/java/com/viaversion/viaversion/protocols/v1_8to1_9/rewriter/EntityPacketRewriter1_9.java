@@ -150,21 +150,17 @@ public class EntityPacketRewriter1_9 extends EntityRewriter<ClientboundPackets1_
                         return;
                     }
 
-                    // Read before sending, as sending passes this wrapper through the remaining protocols
                     byte yaw = wrapper.get(Types.BYTE, 0);
                     byte pitch = wrapper.get(Types.BYTE, 1);
                     boolean onGround = wrapper.get(Types.BOOLEAN, 0);
-
-                    // The teleport has to arrive first, its 0 steps would otherwise reset the rotation's interpolation
-                    wrapper.send(Protocol1_8To1_9.class);
-                    wrapper.cancel();
 
                     PacketWrapper rotation = wrapper.create(ClientboundPackets1_9.MOVE_ENTITY_ROT);
                     rotation.write(Types.VAR_INT, entityId);
                     rotation.write(Types.BYTE, yaw);
                     rotation.write(Types.BYTE, pitch);
                     rotation.write(Types.BOOLEAN, onGround);
-                    rotation.send(Protocol1_8To1_9.class);
+                    // The teleport has to arrive first, its 0 steps would otherwise reset the rotation's interpolation
+                    rotation.sendAfter(wrapper, Protocol1_8To1_9.class);
                 });
 
 

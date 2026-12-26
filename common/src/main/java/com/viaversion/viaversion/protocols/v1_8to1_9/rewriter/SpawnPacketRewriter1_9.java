@@ -127,10 +127,7 @@ public class SpawnPacketRewriter1_9 {
                         });
                         wrapper.set(Types.INT, 0, 0);
 
-                        // Fix packet order
-                        wrapper.send(Protocol1_8To1_9.class);
-                        entityDataPacket.send(Protocol1_8To1_9.class);
-                        wrapper.cancel();
+                        entityDataPacket.sendAfter(wrapper, Protocol1_8To1_9.class);
                     }
                 });
             }

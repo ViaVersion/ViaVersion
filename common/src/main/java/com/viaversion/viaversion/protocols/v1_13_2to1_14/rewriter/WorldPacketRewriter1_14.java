@@ -20,7 +20,6 @@ package com.viaversion.viaversion.protocols.v1_13_2to1_14.rewriter;
 import com.viaversion.nbt.tag.CompoundTag;
 import com.viaversion.nbt.tag.LongArrayTag;
 import com.viaversion.viaversion.api.Via;
-import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.BlockFace;
 import com.viaversion.viaversion.api.minecraft.ClientWorld;
 import com.viaversion.viaversion.api.minecraft.chunks.Chunk;
@@ -301,10 +300,8 @@ public class WorldPacketRewriter1_14 {
                     difficultyPacket.write(Types.BOOLEAN, false); // Unknown value added in 19w11a
                     difficultyPacket.scheduleSend(protocol.getClass());
 
-                    // Manually send the packet and update the viewdistance after
-                    wrapper.send(Protocol1_13_2To1_14.class);
-                    wrapper.cancel();
-                    sendViewDistancePacket(wrapper.user());
+                    // Update the view distance after
+                    sendViewDistancePacketAfter(wrapper);
                 });
             }
         });
@@ -317,10 +314,10 @@ public class WorldPacketRewriter1_14 {
         });
     }
 
-    static void sendViewDistancePacket(UserConnection connection) {
-        PacketWrapper setViewDistance = PacketWrapper.create(ClientboundPackets1_14.SET_CHUNK_CACHE_RADIUS, connection);
+    static void sendViewDistancePacketAfter(PacketWrapper wrapper) {
+        PacketWrapper setViewDistance = wrapper.create(ClientboundPackets1_14.SET_CHUNK_CACHE_RADIUS);
         setViewDistance.write(Types.VAR_INT, WorldPacketRewriter1_14.SERVERSIDE_VIEW_DISTANCE);
-        setViewDistance.send(Protocol1_13_2To1_14.class);
+        setViewDistance.sendAfter(wrapper, Protocol1_13_2To1_14.class);
     }
 
     private static long[] encodeHeightMap(int[] heightMap) {

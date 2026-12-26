@@ -211,7 +211,7 @@ public final class Protocol26_2To26_3 extends AbstractProtocol<ClientboundPacket
             soundPacket.write(Types.BLOCK_POSITION1_14, position);
             soundPacket.write(Types.INT, 0); // Data
             soundPacket.write(Types.BOOLEAN, false); // Global
-            soundPacket.scheduleSend(Protocol26_2To26_3.class);
+            soundPacket.sendAfter(wrapper, Protocol26_2To26_3.class);
         });
 
         // 26.3 reads the items the brewing stand slots accept from the server, older clients have them hardcoded

@@ -394,12 +394,10 @@ public final class BlockItemPacketRewriter1_21_2 extends StructuredItemRewriter<
                 final PacketWrapper forgetLevelChunk = wrapper.create(ClientboundPackets1_21_2.FORGET_LEVEL_CHUNK);
                 forgetLevelChunk.write(Types.CHUNK_POSITION, new ChunkPosition(chunk.getX(), chunk.getZ()));
                 forgetLevelChunk.send(Protocol1_21To1_21_2.class);
-                wrapper.send(Protocol1_21To1_21_2.class);
-                wrapper.cancel();
 
                 if (!isBundling) {
                     final PacketWrapper bundleEnd = wrapper.create(ClientboundPackets1_21_2.BUNDLE_DELIMITER);
-                    bundleEnd.send(Protocol1_21To1_21_2.class);
+                    bundleEnd.sendAfter(wrapper, Protocol1_21To1_21_2.class);
                 }
             } else {
                 chunkLoadTracker.addChunk(chunk.getX(), chunk.getZ());

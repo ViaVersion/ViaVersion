@@ -65,14 +65,11 @@ public final class EntityPacketRewriter1_20_3 extends EntityRewriter<Clientbound
     }
 
     private void sendChunksSentGameEvent(final PacketWrapper wrapper) {
-        wrapper.send(Protocol1_20_2To1_20_3.class);
-        wrapper.cancel();
-
         // Make sure the loading screen is closed, continues old client behavior
         final PacketWrapper gameEventPacket = wrapper.create(ClientboundPackets1_20_3.GAME_EVENT);
         gameEventPacket.write(Types.UNSIGNED_BYTE, (short) 13);
         gameEventPacket.write(Types.FLOAT, 0F);
-        gameEventPacket.send(Protocol1_20_2To1_20_3.class);
+        gameEventPacket.sendAfter(wrapper, Protocol1_20_2To1_20_3.class);
     }
 
     @Override

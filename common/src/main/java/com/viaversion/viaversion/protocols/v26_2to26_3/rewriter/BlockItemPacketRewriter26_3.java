@@ -126,9 +126,6 @@ public final class BlockItemPacketRewriter26_3 extends StructuredItemRewriter<Cl
             final int containerId = wrapper.passthrough(Types.VAR_INT);
             final int menuType = wrapper.passthrough(Types.VAR_INT);
             if (menuType == BREWING_STAND_MENU_TYPE) {
-                wrapper.send(Protocol26_2To26_3.class);
-                wrapper.cancel();
-
                 // Send default total brew time and total fuel data
                 sendContainerData(wrapper, containerId, BREWING_STAND_TOTAL_BREW_TIME_SLOT, 400);
                 sendContainerData(wrapper, containerId, BREWING_STAND_TOTAL_FUEL_SLOT, 20);
@@ -204,7 +201,7 @@ public final class BlockItemPacketRewriter26_3 extends StructuredItemRewriter<Cl
         containerData.write(Types.VAR_INT, containerId);
         containerData.write(Types.SHORT, (short) slot);
         containerData.write(Types.SHORT, (short) value);
-        containerData.send(Protocol26_2To26_3.class);
+        containerData.sendAfter(wrapper, Protocol26_2To26_3.class);
     }
 
     private void handleLightMasks(final PacketWrapper wrapper) {

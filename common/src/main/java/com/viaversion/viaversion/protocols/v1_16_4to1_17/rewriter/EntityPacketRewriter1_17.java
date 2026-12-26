@@ -65,9 +65,7 @@ public final class EntityPacketRewriter1_17 extends EntityRewriter<ClientboundPa
             setDirection.write(Types.BYTE, pitch);
             setDirection.write(Types.BOOLEAN, false); // On Ground
 
-            wrapper.send(Protocol1_16_4To1_17.class);
-            wrapper.cancel();
-            setDirection.send(Protocol1_16_4To1_17.class);
+            setDirection.sendAfter(wrapper, Protocol1_16_4To1_17.class);
         });
 
         protocol.registerClientbound(ClientboundPackets1_16_2.ENTITY_EVENT, wrapper -> {

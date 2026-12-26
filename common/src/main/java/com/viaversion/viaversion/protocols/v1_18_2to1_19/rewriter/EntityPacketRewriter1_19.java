@@ -107,16 +107,13 @@ public final class EntityPacketRewriter1_19 extends EntityRewriter<ClientboundPa
             wrapper.write(Types.SHORT, (short) 0); // Velocity y
             wrapper.write(Types.SHORT, (short) 0); // Velocity z
 
-            wrapper.send(Protocol1_18_2To1_19.class);
-            wrapper.cancel();
-
             // Send motive in entity data
             final PacketWrapper entityDataPacket = wrapper.create(ClientboundPackets1_19.SET_ENTITY_DATA);
             entityDataPacket.write(Types.VAR_INT, entityId);
             final List<EntityData> entityData = new ArrayList<>();
             entityData.add(new EntityData(8, Types1_19.ENTITY_DATA_TYPES.paintingVariantType, protocol.getMappingData().getPaintingMappings().getNewIdOrDefault(motive, 0)));
             entityDataPacket.write(Types1_19.ENTITY_DATA_LIST, entityData);
-            entityDataPacket.send(Protocol1_18_2To1_19.class);
+            entityDataPacket.sendAfter(wrapper, Protocol1_18_2To1_19.class);
         });
 
         protocol.registerClientbound(ClientboundPackets1_18.ADD_MOB, ClientboundPackets1_19.ADD_ENTITY, new PacketHandlers() {

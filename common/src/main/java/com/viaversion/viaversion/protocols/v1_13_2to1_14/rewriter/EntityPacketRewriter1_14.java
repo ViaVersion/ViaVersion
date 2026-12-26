@@ -104,7 +104,7 @@ public class EntityPacketRewriter1_14 extends EntityRewriter<ClientboundPackets1
                             velocity.write(Types.SHORT, wrapper.get(Types.SHORT, 0));
                             velocity.write(Types.SHORT, wrapper.get(Types.SHORT, 1));
                             velocity.write(Types.SHORT, wrapper.get(Types.SHORT, 2));
-                            velocity.scheduleSend(Protocol1_13_2To1_14.class);
+                            velocity.sendAfter(wrapper, Protocol1_13_2To1_14.class);
                         }
                     }
 
@@ -198,14 +198,8 @@ public class EntityPacketRewriter1_14 extends EntityRewriter<ClientboundPackets1
 
                     wrapper.write(Types.VAR_INT, WorldPacketRewriter1_14.SERVERSIDE_VIEW_DISTANCE);  // Serverside view distance, added in 19w13a
                 });
-                handler(wrapper -> {
-                    // Manually send the packet
-                    wrapper.send(Protocol1_13_2To1_14.class);
-                    wrapper.cancel();
-
-                    // View distance has to be sent after the join packet
-                    WorldPacketRewriter1_14.sendViewDistancePacket(wrapper.user());
-                });
+                // View distance has to be sent after the join packet
+                handler(WorldPacketRewriter1_14::sendViewDistancePacketAfter);
             }
         });
 

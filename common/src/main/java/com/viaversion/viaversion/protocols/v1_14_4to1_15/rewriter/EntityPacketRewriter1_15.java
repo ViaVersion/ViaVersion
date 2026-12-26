@@ -138,17 +138,13 @@ public class EntityPacketRewriter1_15 extends EntityRewriter<ClientboundPackets1
             return;
         }
 
-        // Send the spawn packet manually
-        wrapper.send(Protocol1_14_4To1_15.class);
-        wrapper.cancel();
-
         // Handle data
         handleEntityData(entityId, entityData, wrapper.user());
 
         PacketWrapper entityDataPacket = PacketWrapper.create(ClientboundPackets1_15.SET_ENTITY_DATA, wrapper.user());
         entityDataPacket.write(Types.VAR_INT, entityId);
         entityDataPacket.write(Types1_14.ENTITY_DATA_LIST, entityData);
-        entityDataPacket.send(Protocol1_14_4To1_15.class);
+        entityDataPacket.sendAfter(wrapper, Protocol1_14_4To1_15.class);
     }
 
     @Override

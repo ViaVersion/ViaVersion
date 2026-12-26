@@ -202,6 +202,28 @@ public interface PacketWrapper {
     void send(Class<? extends Protocol> protocol, boolean skipCurrentPipeline) throws InformativeException;
 
     /**
+     * Sends this packet directly after the given packet has gone through the remaining protocols, skipping the current protocol.
+     * It is sent to the client or server depending on its own packet type.
+     * Use this instead of manually sending and then cancelling the packet currently being handled. For example:
+     * <pre>{@code
+     * final PacketWrapper followUp = wrapper.create(packetType);
+     * followUp.sendAfter(wrapper, protocol); // wrapper is sent first, then followUp
+     * }</pre>
+     * This packet is still sent if the given packet is cancelled while being handled.
+     *
+     * @param packet   packet currently being handled or yet to be sent
+     * @param protocol protocol to be sent through
+     */
+    void sendAfter(PacketWrapper packet, Class<? extends Protocol> protocol);
+
+    /**
+     * Returns whether this packet has follow-up packets stored from {@link #sendAfter(PacketWrapper, Class)}.
+     *
+     * @return whether this packet has follow-up packets stored
+     */
+    boolean hasFollowUpPackets();
+
+    /**
      * Send this packet to the connection, submitted to netty's event loop and skipping the current protocol.
      *
      * @param protocol protocol to be sent through

@@ -40,6 +40,7 @@ import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;
 import java.io.IOException;
 import java.nio.channels.ClosedChannelException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -71,6 +72,7 @@ public class PacketWrapperImpl implements PacketWrapper {
      */
     private boolean allActionsRead;
     private int id;
+    private List<FollowUpPacket> followUpPackets;
 
     public PacketWrapperImpl(int packetId, @Nullable ByteBuf inputBuffer, UserConnection userConnection) {
         this.id = packetId;
@@ -341,6 +343,56 @@ public class PacketWrapperImpl implements PacketWrapper {
         send0(protocol, skipCurrentPipeline, false);
     }
 
+    @Override
+    public void sendAfter(final PacketWrapper packet, final Class<? extends Protocol> protocol) {
+        Preconditions.checkArgument(packet != this, "Cannot send a packet after itself");
+        final PacketWrapperImpl impl = (PacketWrapperImpl) packet;
+        if (impl.followUpPackets == null) {
+            impl.followUpPackets = new ArrayList<>(2);
+        }
+
+        // Later protocols only know about the packet itself, so theirs go before the ones added by previous protocols
+        int index = 0;
+        while (index < impl.followUpPackets.size() && impl.followUpPackets.get(index).protocol() == protocol) {
+            index++;
+        }
+        impl.followUpPackets.add(index, new FollowUpPacket(this, protocol));
+    }
+
+    @Override
+    public boolean hasFollowUpPackets() {
+        return followUpPackets != null;
+    }
+
+    /**
+     * Sends the packets added via {@link #sendAfter(PacketWrapper, Class)}, to be called once this packet has been sent.
+     */
+    public void sendFollowUpPackets() throws InformativeException {
+        if (followUpPackets == null) {
+            return;
+        }
+
+        final List<FollowUpPacket> packets = followUpPackets;
+        followUpPackets = null;
+
+        for (final FollowUpPacket followUp : packets) {
+            final PacketWrapper packet = followUp.packet();
+            if (packet.getPacketType() != null && packet.getPacketType().direction() == Direction.SERVERBOUND) {
+                packet.sendToServer(followUp.protocol());
+            } else {
+                packet.send(followUp.protocol());
+            }
+        }
+    }
+
+    private void sendFollowUpPackets(final boolean currentThread) throws InformativeException {
+        if (currentThread) {
+            sendFollowUpPackets();
+        } else if (followUpPackets != null) {
+            user().getChannel().eventLoop().execute(this::sendFollowUpPackets);
+        }
+    }
+
     private void send0(Class<? extends Protocol> protocol, boolean skipCurrentPipeline, boolean currentThread) throws InformativeException {
         if (isCancelled()) {
             return;
@@ -370,6 +422,7 @@ public class PacketWrapperImpl implements PacketWrapper {
                 throw new InformativeException(e);
             }
         }
+        sendFollowUpPackets();
     }
 
     /**
@@ -408,9 +461,12 @@ public class PacketWrapperImpl implements PacketWrapper {
             try {
                 output = constructPacket(protocolClass, true, Direction.CLIENTBOUND);
             } catch (final CancelException e) {
+                sendFollowUpPackets();
                 return user().getChannel().newFailedFuture(new RuntimeException("Cancelled packet"));
             }
-            return user().sendRawPacketFuture(output);
+            final ChannelFuture future = user().sendRawPacketFuture(output);
+            sendFollowUpPackets();
+            return future;
         }
         return cancelledFuture();
     }
@@ -429,7 +485,9 @@ public class PacketWrapperImpl implements PacketWrapper {
         ByteBuf output = allocateOutputBuffer();
         try {
             writeToBuffer(output);
-            return user().sendRawPacketFuture(output.retain());
+            final ChannelFuture future = user().sendRawPacketFuture(output.retain());
+            sendFollowUpPackets();
+            return future;
         } finally {
             output.release();
         }
@@ -453,6 +511,7 @@ public class PacketWrapperImpl implements PacketWrapper {
             } else {
                 user().scheduleSendRawPacket(output.retain());
             }
+            sendFollowUpPackets(currentThread);
         } finally {
             output.release();
         }
@@ -578,6 +637,7 @@ public class PacketWrapperImpl implements PacketWrapper {
             } else {
                 user().scheduleSendRawPacketToServer(output.retain());
             }
+            sendFollowUpPackets(currentThread);
         } finally {
             output.release();
         }
@@ -621,6 +681,7 @@ public class PacketWrapperImpl implements PacketWrapper {
                 throw new InformativeException(e);
             }
         }
+        sendFollowUpPackets();
     }
 
     @Override
@@ -685,6 +746,9 @@ public class PacketWrapperImpl implements PacketWrapper {
             builder.append('{').append(typedValues[i]).append(": ").append(ArrayUtil.toString(typedValues[i + 1])).append('}');
         }
         return builder.append(']').toString();
+    }
+
+    private record FollowUpPacket(PacketWrapper packet, Class<? extends Protocol> protocol) {
     }
 
     private static final class PacketValuesSummary {

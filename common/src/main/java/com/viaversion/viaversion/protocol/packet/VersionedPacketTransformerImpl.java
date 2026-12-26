@@ -178,6 +178,7 @@ public class VersionedPacketTransformerImpl<C extends ClientboundPacketType, S e
         try {
             packet.apply(packetType.direction(), packetType.state(), protocolList);
         } catch (CancelException ignored) {
+            ((PacketWrapperImpl) packet).sendFollowUpPackets();
         } catch (Exception e) {
             throw new RuntimeException("Exception trying to transform packet between client version " + clientProtocolVersion
                 + " and server version " + serverProtocolVersion + ". Are you sure you used the correct input version and packet write types?", e);

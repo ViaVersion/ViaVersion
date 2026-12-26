@@ -75,17 +75,13 @@ public class EntityPacketRewriter1_11 extends EntityRewriter<ClientboundPackets1
             } else if (type == EntityTypes1_10.ObjectType.ITEM.getId()) {
                 // Older clients used stone as fallback as long as the entity data was not set
                 final int entityId = wrapper.get(Types.VAR_INT, 0);
-
-                wrapper.send(Protocol1_10To1_11.class);
-                wrapper.cancel();
-
                 final List<EntityData> entityDataList = new ArrayList<>();
                 entityDataList.add(new EntityData(6, EntityDataTypes1_9.ITEM, new DataItem(1, (byte) 1, null)));
 
                 final PacketWrapper setItem = PacketWrapper.create(ClientboundPackets1_9_3.SET_ENTITY_DATA, wrapper.user());
                 setItem.write(Types.VAR_INT, entityId);
                 setItem.write(Types.ENTITY_DATA_LIST1_9, entityDataList);
-                setItem.send(Protocol1_10To1_11.class);
+                setItem.sendAfter(wrapper, Protocol1_10To1_11.class);
             }
         });
 

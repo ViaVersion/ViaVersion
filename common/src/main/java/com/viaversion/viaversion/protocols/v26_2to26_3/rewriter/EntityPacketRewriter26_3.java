@@ -133,8 +133,6 @@ public final class EntityPacketRewriter26_3 extends EntityRewriter<ClientboundPa
             final double z = wrapper.read(Types.DOUBLE);
             final float yRot = wrapper.read(Types.FLOAT);
             final float xRot = wrapper.read(Types.FLOAT);
-            wrapper.sendToServer(Protocol26_2To26_3.class);
-            wrapper.cancel();
 
             // Older clients send a position packet right after accepting a teleport, make sure anticheats don't explode
             final PacketWrapper movePlayer = wrapper.create(ServerboundPackets26_1.MOVE_PLAYER_POS_ROT);
@@ -144,7 +142,7 @@ public final class EntityPacketRewriter26_3 extends EntityRewriter<ClientboundPa
             movePlayer.write(Types.FLOAT, yRot);
             movePlayer.write(Types.FLOAT, xRot);
             movePlayer.write(Types.UNSIGNED_BYTE, (short) 0); // Not on ground, no horizontal collision
-            movePlayer.sendToServer(Protocol26_2To26_3.class);
+            movePlayer.sendAfter(wrapper, Protocol26_2To26_3.class);
         });
 
         protocol.registerServerbound(ServerboundPackets26_3.PUNCH, ServerboundPackets26_1.SWING, wrapper -> {

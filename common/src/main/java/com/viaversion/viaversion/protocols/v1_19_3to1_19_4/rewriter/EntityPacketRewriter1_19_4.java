@@ -86,10 +86,8 @@ public final class EntityPacketRewriter1_19_4 extends EntityRewriter<Clientbound
                             setPassengers.write(Types.VAR_INT, playerVehicleTracker.getVehicleId()); // vehicle id
                             setPassengers.write(Types.VAR_INT_ARRAY_PRIMITIVE, new int[0]); // passenger ids
                             setPassengers.send(Protocol1_19_3To1_19_4.class);
-                            wrapper.send(Protocol1_19_3To1_19_4.class);
-                            wrapper.cancel();
                             final PacketWrapper bundleEnd = wrapper.create(ClientboundPackets1_19_4.BUNDLE_DELIMITER);
-                            bundleEnd.send(Protocol1_19_3To1_19_4.class);
+                            bundleEnd.sendAfter(wrapper, Protocol1_19_3To1_19_4.class);
 
                             playerVehicleTracker.setVehicleId(-1);
                         }
