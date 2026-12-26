@@ -288,7 +288,7 @@ public final class BlockItemPacketRewriter26_3 extends StructuredItemRewriter<Cl
                 potDecorationTemplate(decorations.frontItem())
             );
         });
-        container.replace(StructuredDataKey.CONSUMABLE1_21_2, StructuredDataKey.CONSUMABLE26_3, consumable -> {
+        container.replace(StructuredDataKey.CONSUMABLE1_21_11, StructuredDataKey.CONSUMABLE26_3, consumable -> {
             upgradeConsumeEffects(consumable.consumeEffects());
             return consumable;
         });
@@ -309,7 +309,7 @@ public final class BlockItemPacketRewriter26_3 extends StructuredItemRewriter<Cl
             }
         }
 
-        container.replace(StructuredDataKey.CONSUMABLE26_3, StructuredDataKey.CONSUMABLE1_21_2, consumable -> {
+        container.replace(StructuredDataKey.CONSUMABLE26_3, StructuredDataKey.CONSUMABLE1_21_11, consumable -> {
             downgradeConsumeEffects(consumable.consumeEffects());
             return consumable;
         });

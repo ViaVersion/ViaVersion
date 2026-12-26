@@ -102,6 +102,7 @@ final class Protocol98_1To99_1 extends AbstractProtocol<ClientboundPacket26_3, C
 
         // Uncomment if versioned types changed
         // ParticleType.Fillers.fill26_4(this);
+        // mappedTypes().structuredData.fill(this);
 
         super.onMappingDataLoaded(); // Calls load methods on rewriters. Last in case the rewriters access the above filled data
     }

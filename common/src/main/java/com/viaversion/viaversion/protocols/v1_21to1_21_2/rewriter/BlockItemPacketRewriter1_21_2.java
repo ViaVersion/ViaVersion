@@ -252,9 +252,9 @@ public final class BlockItemPacketRewriter1_21_2 extends StructuredItemRewriter<
             for (int i = 0; i < size; i++) {
                 final String recipeIdentifier = wrapper.read(Types.STRING);
                 final int serializerTypeId = wrapper.read(Types.VAR_INT);
-                final String serializerTypeIdentifier = recipeSerializerMappings.identifier(serializerTypeId);
+                final Key serializerType = recipeSerializerMappings.keyFromId(serializerTypeId);
                 rewriter.setCurrentRecipeIdentifier(recipeIdentifier);
-                rewriter.handleRecipeType(wrapper, serializerTypeIdentifier);
+                rewriter.handleRecipeType(wrapper, serializerType);
             }
             rewriter.finalizeRecipes();
 

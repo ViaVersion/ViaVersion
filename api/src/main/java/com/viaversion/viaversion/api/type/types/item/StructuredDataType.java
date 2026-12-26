@@ -28,10 +28,11 @@ import com.viaversion.viaversion.api.minecraft.codec.Ops;
 import com.viaversion.viaversion.api.minecraft.data.StructuredData;
 import com.viaversion.viaversion.api.minecraft.data.StructuredDataKey;
 import com.viaversion.viaversion.api.protocol.Protocol;
+import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import com.viaversion.viaversion.api.type.Type;
 import com.viaversion.viaversion.api.type.Types;
+import com.viaversion.viaversion.util.Key;
 import io.netty.buffer.ByteBuf;
-import java.util.Collection;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 public class StructuredDataType extends Type<StructuredData<?>> implements StructuredDataTypeBase {
@@ -79,45 +80,40 @@ public class StructuredDataType extends Type<StructuredData<?>> implements Struc
         return StructuredData.of(key, key.type().readTrackingDepth(buffer), id);
     }
 
-    public DataFiller filler(final Protocol<?, ?, ?, ?> protocol) {
-        final DataFiller filler = new DataFiller(protocol);
-        if (protocol.mappedTypes() != null) {
-            filler.add(protocol.mappedTypes().structuredDataKeys().keys());
-        }
-        return filler;
-    }
+    /**
+     * Fills the keys by their ids in the protocol's mapped data component mappings. Data components without
+     * an item type dependent key in the protocol's mapped types use the one of its client version.
+     *
+     * @param protocol protocol to get the mappings and mapped types from
+     * @throws IllegalStateException if a data component has no key
+     * @see StructuredDataKey#get(Key, ProtocolVersion)
+     */
+    public void fill(final Protocol<?, ?, ?, ?> protocol) {
+        final FullMappings mappings = protocol.getMappingData().getDataComponentSerializerMappings();
+        final ProtocolVersion version = protocol.getClientVersion(); // fill the client target version
+        Preconditions.checkArgument(mappings != null, "No mappings found for protocol %s", protocol.getClass());
+        Preconditions.checkArgument(version != null, "No client version found for protocol %s", protocol.getClass());
+        Preconditions.checkArgument(types == null, "StructuredDataType has already been initialized");
 
-    public final class DataFiller {
-
-        private final FullMappings mappings;
-
-        private DataFiller(final Protocol<?, ?, ?, ?> protocol) {
-            this.mappings = protocol.getMappingData().getDataComponentSerializerMappings();
-            Preconditions.checkArgument(mappings != null, "No mappings found for protocol %s", protocol.getClass());
-            Preconditions.checkArgument(types == null, "StructuredDataType has already been initialized");
-            types = new StructuredDataKey[mappings.mappedSize()];
-        }
-
-        public DataFiller add(final StructuredDataKey<?> key) {
+        // Add the versioned types first (containing items or similar, that depend on protocol data)
+        final StructuredDataKey<?>[] types = new StructuredDataKey[mappings.mappedSize()];
+        for (final StructuredDataKey<?> key : protocol.mappedTypes().structuredDataKeys().keys()) {
             final int id = mappings.mappedId(key.identifier());
             Preconditions.checkArgument(id != -1, "No mapped id found for %s", key.identifier());
-            Preconditions.checkArgument(types[id] == null, "Data component serializer already exists for id %s", id);
             types[id] = key;
-            return this;
         }
 
-        public DataFiller add(final StructuredDataKey<?>... keys) {
-            for (final StructuredDataKey<?> key : keys) {
-                add(key);
+        // Add the remaining static ones from StructuredDataKey
+        for (int id = 0; id < types.length; id++) {
+            if (types[id] != null) {
+                continue;
             }
-            return this;
-        }
 
-        public DataFiller add(final Collection<StructuredDataKey<?>> keys) {
-            for (final StructuredDataKey<?> key : keys) {
-                add(key);
-            }
-            return this;
+            final Key identifier = mappings.mappedKeyFromMappedId(id);
+            final StructuredDataKey<?> key = StructuredDataKey.get(identifier, version);
+            Preconditions.checkState(key != null, "No data component key for %s in %s", identifier, version);
+            types[id] = key;
         }
+        this.types = types;
     }
 }

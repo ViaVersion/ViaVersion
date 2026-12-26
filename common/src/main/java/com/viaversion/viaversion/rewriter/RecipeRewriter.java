@@ -64,6 +64,13 @@ public class RecipeRewriter<C extends ClientboundPacketType> {
         }
     }
 
+    public void handleRecipeType(PacketWrapper wrapper, Key type) {
+        RecipeConsumer handler = recipeHandlers.get(type.minimized());
+        if (handler != null) {
+            handler.accept(wrapper);
+        }
+    }
+
     /**
      * Registers a packet handler to rewrite recipe types, for 1.14+.
      *
@@ -97,7 +104,7 @@ public class RecipeRewriter<C extends ClientboundPacketType> {
                     wrapper.set(Types.VAR_INT, 0, --newSize);
                 }
 
-                handleRecipeType(wrapper, Key.stripMinecraftNamespace(recipeSerializerMappings.identifier(typeId))); // Use the original
+                handleRecipeType(wrapper, recipeSerializerMappings.keyFromId(typeId)); // Use the original
             }
         });
     }
