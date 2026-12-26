@@ -484,7 +484,11 @@ public class ProtocolManagerImpl implements ProtocolManager {
 
     @Override
     public void setMaxPathDeltaIncrease(final int maxPathDeltaIncrease) {
-        this.maxPathDeltaIncrease = Math.max(-1, maxPathDeltaIncrease);
+        final int limit = Math.max(-1, maxPathDeltaIncrease);
+        if (this.maxPathDeltaIncrease != limit) {
+            this.maxPathDeltaIncrease = limit;
+            pathCache.clear();
+        }
     }
 
     @Override
@@ -499,7 +503,10 @@ public class ProtocolManagerImpl implements ProtocolManager {
 
     @Override
     public void setMaxProtocolPathSize(int maxProtocolPathSize) {
-        this.maxProtocolPathSize = maxProtocolPathSize;
+        if (this.maxProtocolPathSize != maxProtocolPathSize) {
+            this.maxProtocolPathSize = maxProtocolPathSize;
+            pathCache.clear();
+        }
     }
 
     @Override
