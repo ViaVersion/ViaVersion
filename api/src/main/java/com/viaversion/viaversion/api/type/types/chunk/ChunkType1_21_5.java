@@ -59,8 +59,15 @@ public class ChunkType1_21_5 extends Type<Chunk> {
         // Read sections
         final ByteBuf sectionsBuf = buffer.readSlice(Types.VAR_INT.readPrimitive(buffer));
         final ChunkSection[] sections = new ChunkSection[ySectionCount];
-        for (int i = 0; i < ySectionCount; i++) {
-            sections[i] = sectionType.read(sectionsBuf);
+        try {
+            for (int i = 0; i < ySectionCount; i++) {
+                // A chunk of another dimension height (e.g. sent right after a respawn) ends on a section boundary
+                ChunkSectionCountMismatchException.checkBeforeSection(sectionsBuf, i, ySectionCount);
+                sections[i] = sectionType.read(sectionsBuf);
+            }
+            ChunkSectionCountMismatchException.checkLeftover(sectionsBuf, ySectionCount, sectionType::read);
+        } catch (final ChunkSectionCountMismatchException e) {
+            throw e.at(chunkX, chunkZ);
         }
 
         final int blockEntitiesLength = Types.VAR_INT.readPrimitive(buffer);

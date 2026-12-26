@@ -30,7 +30,7 @@ public class ChunkBiomesType26_4 extends ChunkBiomesType1_19_4 {
     public static final int HIGHEST_BIOME_BITS_PER_VALUE = 8;
 
     public ChunkBiomesType26_4(final int ySectionCount, final int globalPaletteBiomeBits) {
-        super(ySectionCount, biomePaletteType(globalPaletteBiomeBits));
+        super(ySectionCount, biomePaletteType(globalPaletteBiomeBits), true);
     }
 
     static PaletteType1_21_5 biomePaletteType(final int globalPaletteBiomeBits) {

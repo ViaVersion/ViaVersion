@@ -31,15 +31,25 @@ import io.netty.buffer.ByteBuf;
 public class ChunkBiomesType1_19_4 extends Type<DataPalette[]> {
     private final PaletteTypeBase paletteType;
     private final int ySectionCount;
+    private final boolean strictSectionCount;
 
     public ChunkBiomesType1_19_4(final int ySectionCount, final int globalPaletteBiomeBits) {
         this(ySectionCount, new PaletteType1_18(PaletteType.BIOMES, globalPaletteBiomeBits));
     }
 
     protected ChunkBiomesType1_19_4(final int ySectionCount, final PaletteTypeBase paletteType) {
+        this(ySectionCount, paletteType, false);
+    }
+
+    /**
+     * @param strictSectionCount whether to throw {@link ChunkSectionCountMismatchException} when an entry holds the biomes
+     *                           of another dimension height (1.21.5+ types)
+     */
+    protected ChunkBiomesType1_19_4(final int ySectionCount, final PaletteTypeBase paletteType, final boolean strictSectionCount) {
         super(DataPalette[].class);
         this.paletteType = paletteType;
         this.ySectionCount = ySectionCount;
+        this.strictSectionCount = strictSectionCount;
     }
 
     @Override
@@ -47,7 +57,13 @@ public class ChunkBiomesType1_19_4 extends Type<DataPalette[]> {
         final ByteBuf data = buffer.readSlice(Types.VAR_INT.readPrimitive(buffer));
         final DataPalette[] sections = new DataPalette[ySectionCount];
         for (int i = 0; i < ySectionCount; i++) {
+            if (strictSectionCount) {
+                ChunkSectionCountMismatchException.checkBeforeSection(data, i, ySectionCount);
+            }
             sections[i] = paletteType.read(data);
+        }
+        if (strictSectionCount) {
+            ChunkSectionCountMismatchException.checkLeftover(data, ySectionCount, paletteType::read);
         }
         return sections;
     }

@@ -27,6 +27,6 @@ import com.viaversion.viaversion.api.minecraft.chunks.PaletteType;
 public class ChunkBiomesType1_21_5 extends ChunkBiomesType1_19_4 {
 
     public ChunkBiomesType1_21_5(final int ySectionCount, final int globalPaletteBiomeBits) {
-        super(ySectionCount, new PaletteType1_21_5(PaletteType.BIOMES, globalPaletteBiomeBits));
+        super(ySectionCount, new PaletteType1_21_5(PaletteType.BIOMES, globalPaletteBiomeBits), true);
     }
 }
