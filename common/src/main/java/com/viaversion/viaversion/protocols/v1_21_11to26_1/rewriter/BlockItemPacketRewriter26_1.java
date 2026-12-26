@@ -57,6 +57,9 @@ public final class BlockItemPacketRewriter26_1 extends StructuredItemRewriter<Cl
     public void registerPackets() {
         protocol.replaceClientbound(ClientboundPackets1_21_11.LEVEL_CHUNK_WITH_LIGHT, wrapper -> {
             final Chunk chunk = protocol.getBlockRewriter().handleChunk1_18(wrapper);
+            if (chunk == null) {
+                return;
+            }
             for (final ChunkSection section : chunk.getSections()) {
                 if (section.getNonAirBlocksCount() == 0) {
                     continue;

@@ -73,6 +73,7 @@ import com.viaversion.viaversion.rewriter.RecipeDisplayRewriter;
 import com.viaversion.viaversion.rewriter.RegistryDataRewriter;
 import com.viaversion.viaversion.rewriter.SoundRewriter;
 import com.viaversion.viaversion.rewriter.TagRewriter;
+import com.viaversion.viaversion.rewriter.block.ChunkHeightGuard;
 import com.viaversion.viaversion.rewriter.text.NBTComponentRewriter;
 import com.viaversion.viaversion.util.ComponentUtil;
 import com.viaversion.viaversion.util.Key;
@@ -115,6 +116,7 @@ public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket
         registerClientbound(ClientboundConfigurationPackets26_3.TRANSFER, this::handleTransfer);
 
         blockRewriter.registerChunksBiomes(ClientboundPackets26_3.CHUNKS_BIOMES);
+        registerClientbound(ClientboundPackets26_3.LIGHT_UPDATE, ChunkHeightGuard::handleLightUpdate);
 
         final CommandRewriter1_19_4<ClientboundPacket26_3> commandRewriter = new CommandRewriter1_19_4<>(this) {
             @Override

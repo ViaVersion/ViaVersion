@@ -45,6 +45,7 @@ import com.viaversion.viaversion.api.rewriter.RewriterBase;
 import com.viaversion.viaversion.api.type.Type;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.data.entity.DimensionDataImpl;
+import com.viaversion.viaversion.rewriter.block.ChunkHeightGuard;
 import com.viaversion.viaversion.rewriter.entitydata.EntityDataFilter;
 import com.viaversion.viaversion.rewriter.entitydata.EntityDataHandlerEventImpl;
 import com.viaversion.viaversion.util.Key;
@@ -748,6 +749,7 @@ public abstract class EntityRewriter<C extends ClientboundPacketType, T extends 
         tracker.setCurrentWorldSectionHeight(dimensionData.height() >> 4);
         tracker.setCurrentMinY(dimensionData.minY());
         trackWorld(connection, world);
+        ChunkHeightGuard.dimensionChanged(connection);
     }
 
     public PacketHandler biomeSizeTracker() {

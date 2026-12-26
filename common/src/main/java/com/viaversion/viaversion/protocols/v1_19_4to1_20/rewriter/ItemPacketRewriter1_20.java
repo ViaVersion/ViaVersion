@@ -86,6 +86,9 @@ public final class ItemPacketRewriter1_20 extends ItemRewriter<ClientboundPacket
             protected void register() {
                 handler(wrapper -> {
                     final Chunk chunk = protocol.getBlockRewriter().handleChunk1_18(wrapper);
+                    if (chunk == null) {
+                        return;
+                    }
                     protocol.getBlockRewriter().handleBlockEntities(chunk, wrapper.user());
                 });
                 read(Types.BOOLEAN); // Trust edges

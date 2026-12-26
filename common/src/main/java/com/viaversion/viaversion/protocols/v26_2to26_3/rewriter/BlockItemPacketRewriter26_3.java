@@ -48,6 +48,7 @@ import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPackets
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ServerboundPacket26_3;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ServerboundPackets26_3;
 import com.viaversion.viaversion.rewriter.StructuredItemRewriter;
+import com.viaversion.viaversion.rewriter.block.ChunkHeightGuard;
 import com.viaversion.viaversion.rewriter.text.NBTComponentRewriter;
 import com.viaversion.viaversion.util.Key;
 import java.util.BitSet;
@@ -151,8 +152,7 @@ public final class BlockItemPacketRewriter26_3 extends StructuredItemRewriter<Cl
         });
 
         protocol.registerClientbound(ClientboundPackets26_1.LIGHT_UPDATE, wrapper -> {
-            wrapper.passthrough(Types.VAR_INT); // X
-            wrapper.passthrough(Types.VAR_INT); // Y
+            ChunkHeightGuard.handleLightUpdate(wrapper); // X, Z; cancelled when that level chunk was dropped
             handleLightMasks(wrapper);
         });
         protocol.appendClientbound(ClientboundPackets26_1.LEVEL_CHUNK_WITH_LIGHT, this::handleLightMasks);
@@ -208,6 +208,9 @@ public final class BlockItemPacketRewriter26_3 extends StructuredItemRewriter<Cl
     }
 
     private void handleLightMasks(final PacketWrapper wrapper) {
+        if (wrapper.isCancelled()) {
+            return; // Level chunk dropped by ChunkHeightGuard, the buffer is not at the light data
+        }
         for (int i = 0; i < 4; i++) {
             final long[] mask = wrapper.read(Types.LONG_ARRAY_PRIMITIVE);
             wrapper.write(Types.BIT_SET, BitSet.valueOf(mask));

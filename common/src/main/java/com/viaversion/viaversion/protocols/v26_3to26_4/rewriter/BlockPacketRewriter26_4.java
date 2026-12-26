@@ -34,6 +34,7 @@ import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPacket2
 import com.viaversion.viaversion.protocols.v26_3to26_4.Protocol26_3To26_4;
 import com.viaversion.viaversion.protocols.v26_3to26_4.storage.ProtocolStorables26_4;
 import com.viaversion.viaversion.rewriter.block.BlockRewriter1_21_5;
+import com.viaversion.viaversion.rewriter.block.ChunkHeightGuard;
 import com.viaversion.viaversion.util.CompactArrayUtil;
 import com.viaversion.viaversion.util.MathUtil;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
@@ -54,18 +55,17 @@ public final class BlockPacketRewriter26_4 extends BlockRewriter1_21_5<Clientbou
             final Type<DataPalette[]> biomesType = new ChunkBiomesType1_21_5(tracker.currentWorldSectionHeight(), globalPaletteBiomeBits);
             final Type<DataPalette[]> newBiomesType = new ChunkBiomesType26_4(tracker.currentWorldSectionHeight(), globalPaletteBiomeBits);
 
-            final int size = wrapper.passthrough(Types.VAR_INT);
-            for (int i = 0; i < size; i++) {
-                final ChunkPosition position = wrapper.passthrough(Types.CHUNK_POSITION);
-                final DataPalette[] biomes = wrapper.passthroughAndMap(biomesType, newBiomesType);
-                upgradeBiomes(wrapper.user(), biomes, position.chunkX(), position.chunkZ());
-            }
+            ChunkHeightGuard.handleChunksBiomes(wrapper, protocol, tracker, biomesType, newBiomesType,
+                (position, palettes) -> upgradeBiomes(wrapper.user(), palettes, position.chunkX(), position.chunkZ()));
         });
     }
 
     @Override
     public Chunk handleChunk1_18(final PacketWrapper wrapper) {
         final Chunk chunk = super.handleChunk1_18(wrapper);
+        if (chunk == null) {
+            return null;
+        }
         final ChunkSection[] sections = chunk.getSections();
         final DataPalette[] biomes = new DataPalette[sections.length];
         for (int i = 0; i < sections.length; i++) {

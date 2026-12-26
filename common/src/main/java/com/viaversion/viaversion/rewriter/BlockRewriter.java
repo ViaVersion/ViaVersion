@@ -38,6 +38,9 @@ import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
 import com.viaversion.viaversion.api.rewriter.MappingDataListener;
 import com.viaversion.viaversion.api.type.Type;
 import com.viaversion.viaversion.api.type.Types;
+import com.viaversion.viaversion.api.type.types.chunk.ChunkSectionCountMismatchException;
+import com.viaversion.viaversion.exception.InformativeException;
+import com.viaversion.viaversion.rewriter.block.ChunkHeightGuard;
 import com.viaversion.viaversion.util.MathUtil;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
@@ -225,6 +228,9 @@ public class BlockRewriter<C extends ClientboundPacketType> implements MappingDa
     public void registerLevelChunk1_18(C packetType) {
         protocol.registerClientbound(packetType, wrapper -> {
             final Chunk chunk = handleChunk1_18(wrapper);
+            if (chunk == null) {
+                return;
+            }
             handleBlockEntities(chunk, wrapper.user());
         });
     }
@@ -267,13 +273,31 @@ public class BlockRewriter<C extends ClientboundPacketType> implements MappingDa
         }
     }
 
-    public Chunk handleChunk1_18(PacketWrapper wrapper) {
+    /**
+     * Reads and maps a 1.18+ level chunk with the current world height.
+     *
+     * @param wrapper level chunk packet
+     * @return the chunk, or null when the packet was cancelled because its section data holds another dimension's
+     * height, e.g. a chunk of the previous dimension sent after a respawn (see {@link ChunkHeightGuard})
+     */
+    public @Nullable Chunk handleChunk1_18(PacketWrapper wrapper) {
         final EntityTracker tracker = protocol.getEntityRewriter().tracker(wrapper.user());
         Preconditions.checkArgument(tracker.biomesSent() != -1, "Biome count not set");
         Preconditions.checkArgument(tracker.currentWorldSectionHeight() != -1, "Section height not set");
         final Type<Chunk> chunkType = createChunkType(chunkTypeSupplier, tracker, false);
         final Type<Chunk> mappedChunkType = createChunkType(mappedChunkTypeSupplier, tracker, true);
-        final Chunk chunk = wrapper.passthroughAndMap(chunkType, mappedChunkType);
+        final Chunk chunk;
+        try {
+            chunk = wrapper.passthroughAndMap(chunkType, mappedChunkType);
+        } catch (final InformativeException e) {
+            final ChunkSectionCountMismatchException mismatch = ChunkSectionCountMismatchException.find(e);
+            if (mismatch == null) {
+                throw e;
+            }
+            ChunkHeightGuard.dropChunk(wrapper, protocol, tracker, mismatch);
+            return null;
+        }
+        ChunkHeightGuard.validChunk(wrapper.user(), chunk.getX(), chunk.getZ());
         if (Mappings.isIntIdIdentity(protocol.getMappingData().getBlockStateMappings())) {
             return chunk;
         }

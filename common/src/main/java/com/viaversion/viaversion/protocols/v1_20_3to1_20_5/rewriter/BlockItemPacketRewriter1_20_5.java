@@ -137,6 +137,9 @@ public final class BlockItemPacketRewriter1_20_5 extends ItemRewriter<Clientboun
     public void registerPackets() {
         protocol.replaceClientbound(ClientboundPackets1_20_3.LEVEL_CHUNK_WITH_LIGHT, wrapper -> {
             final Chunk chunk = protocol.getBlockRewriter().handleChunk1_18(wrapper);
+            if (chunk == null) {
+                return;
+            }
             for (int i = 0; i < chunk.blockEntities().size(); i++) {
                 final BlockEntity blockEntity = chunk.blockEntities().get(i);
                 if (isUnknownBlockEntity(blockEntity.typeId())) {

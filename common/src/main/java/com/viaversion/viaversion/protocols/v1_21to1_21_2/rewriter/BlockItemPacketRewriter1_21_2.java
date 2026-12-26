@@ -363,6 +363,9 @@ public final class BlockItemPacketRewriter1_21_2 extends StructuredItemRewriter<
 
         protocol.replaceClientbound(ClientboundPackets1_21.LEVEL_CHUNK_WITH_LIGHT, wrapper -> {
             final Chunk chunk = protocol.getBlockRewriter().handleChunk1_18(wrapper);
+            if (chunk == null) {
+                return;
+            }
             final Mappings blockEntityMappings = protocol.getMappingData().getBlockEntityMappings();
             if (blockEntityMappings != null) {
                 final List<BlockEntity> blockEntities = chunk.blockEntities();
