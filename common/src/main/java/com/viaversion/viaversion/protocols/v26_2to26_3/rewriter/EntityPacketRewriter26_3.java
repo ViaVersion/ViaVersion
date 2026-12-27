@@ -33,7 +33,11 @@ import com.viaversion.viaversion.protocols.v26_2to26_3.Protocol26_2To26_3;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPackets26_3;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ServerboundPackets26_3;
 import com.viaversion.viaversion.protocols.v26_2to26_3.storage.ProtocolStorables26_3;
+import com.viaversion.viaversion.protocols.v26_2to26_3.storage.ProtocolStorables26_3.AttributeModifier;
 import com.viaversion.viaversion.rewriter.EntityRewriter;
+import com.viaversion.viaversion.util.MathUtil;
+import java.util.ArrayList;
+import java.util.List;
 
 public final class EntityPacketRewriter26_3 extends EntityRewriter<ClientboundPacket26_1, Protocol26_2To26_3> {
 
@@ -51,6 +55,11 @@ public final class EntityPacketRewriter26_3 extends EntityRewriter<ClientboundPa
     private static final int STOP_DESTROY_BLOCK_ACTION = 3;
     private static final int DESTROY_PROGRESS_PARTICLES = 2019;
     private static final int DESTROY_PROGRESS_PARTICLES_AND_SOUND = 2020;
+    private static final int MINING_FATIGUE_EFFECT = 3;
+    private static final int BLOCK_BREAK_SPEED_ATTRIBUTE = 7;
+    private static final String MINING_FATIGUE_MODIFIER = "viaversion:mining_fatigue";
+    private static final byte ADD_MULTIPLIED_TOTAL = 2;
+    private static final byte KEEP_ATTRIBUTE_MODIFIERS = 1;
     private static final SwingAnimation DEFAULT_SWING_ANIMATION = new SwingAnimation(EnumTypes.SWING_ANIMATION1_21_11.idFromName("whack"), 6);
 
     public EntityPacketRewriter26_3(final Protocol26_2To26_3 protocol) {
@@ -120,10 +129,76 @@ public final class EntityPacketRewriter26_3 extends EntityRewriter<ClientboundPa
         protocol.appendClientbound(ClientboundPackets26_1.LOGIN, wrapper -> {
             wrapper.rewindReader(1);
             handleGamemodes(wrapper);
+
+            final ProtocolStorables26_3 storables = wrapper.user().storables(protocol);
+            storables.setBlockBreakSpeed(1D, List.of());
+            storables.setMiningFatigueCorrection(1D);
         });
         protocol.appendClientbound(ClientboundPackets26_1.RESPAWN, wrapper -> {
             wrapper.rewindReader(1);
             handleGamemodes(wrapper);
+            updateMiningFatigueCorrection(wrapper, 1D);
+
+            wrapper.passthrough(Types.BOOLEAN); // Debug
+            wrapper.passthrough(Types.BOOLEAN); // Flat
+            wrapper.passthrough(Types.OPTIONAL_GLOBAL_POSITION); // Last death location
+            wrapper.passthrough(Types.VAR_INT); // Portal cooldown
+            wrapper.passthrough(Types.VAR_INT); // Sea level
+            final byte dataToKeep = wrapper.passthrough(Types.BYTE);
+            if ((dataToKeep & KEEP_ATTRIBUTE_MODIFIERS) == 0) {
+                final ProtocolStorables26_3 storables = wrapper.user().storables(protocol);
+                storables.setBlockBreakSpeed(storables.blockBreakSpeedBase(), List.of());
+            }
+        });
+
+        // 26.3 changed the mining fatigue speed for level 3 and above (MC-279819), scale the block break speed back to what the server expects
+        protocol.registerClientbound(ClientboundPackets26_1.UPDATE_MOB_EFFECT, wrapper -> {
+            final int entityId = wrapper.passthrough(Types.VAR_INT);
+            if (tracker(wrapper.user()).clientEntityId() != entityId) {
+                return;
+            }
+
+            final int effectId = wrapper.passthrough(Types.VAR_INT);
+            if (effectId == MINING_FATIGUE_EFFECT) {
+                final int amplifier = wrapper.passthrough(Types.VAR_INT);
+                updateMiningFatigueCorrection(wrapper, miningFatigueCorrection(amplifier));
+            }
+        });
+        protocol.registerClientbound(ClientboundPackets26_1.REMOVE_MOB_EFFECT, wrapper -> {
+            final int entityId = wrapper.passthrough(Types.VAR_INT);
+            if (tracker(wrapper.user()).clientEntityId() != entityId) {
+                return;
+            }
+
+            final int effectId = wrapper.passthrough(Types.VAR_INT);
+            if (effectId == MINING_FATIGUE_EFFECT) {
+                updateMiningFatigueCorrection(wrapper, 1D);
+            }
+        });
+        protocol.registerClientbound(ClientboundPackets26_1.UPDATE_ATTRIBUTES, wrapper -> {
+            final int entityId = wrapper.passthrough(Types.VAR_INT);
+            if (tracker(wrapper.user()).clientEntityId() != entityId) {
+                return;
+            }
+
+            final ProtocolStorables26_3 storables = wrapper.user().storables(protocol);
+            final int size = wrapper.passthrough(Types.VAR_INT);
+            for (int i = 0; i < size; i++) {
+                final int attributeId = wrapper.passthrough(Types.VAR_INT);
+                final double base = wrapper.passthrough(Types.DOUBLE);
+                final int modifierSize = wrapper.read(Types.VAR_INT);
+                final List<AttributeModifier> modifiers = new ArrayList<>();
+                for (int j = 0; j < modifierSize; j++) {
+                    modifiers.add(new AttributeModifier(wrapper.read(Types.STRING), wrapper.read(Types.DOUBLE), wrapper.read(Types.BYTE)));
+                }
+
+                if (attributeId == BLOCK_BREAK_SPEED_ATTRIBUTE) {
+                    storables.setBlockBreakSpeed(base, modifiers);
+                    writeModifiers(wrapper, modifiers, storables.miningFatigueCorrection());
+                } else {
+                    writeModifiers(wrapper, modifiers, 1D);
+                }
+            }
         });
 
         protocol.registerServerbound(ServerboundPackets26_3.ACCEPT_TELEPORTATION, wrapper -> {
@@ -206,6 +281,48 @@ public final class EntityPacketRewriter26_3 extends EntityRewriter<ClientboundPa
         });
 
         protocol.registerServerbound(ServerboundPackets26_3.SPECTATOR_ACTION, ServerboundPackets26_1.SPECTATE_ENTITY);
+    }
+
+    private double miningFatigueCorrection(final int amplifier) {
+        if (amplifier == 0 || amplifier == 1) {
+            return 1D;
+        }
+
+        final double serverSpeed = amplifier == 2 ? 0.0027D : 8.1E-4D;
+        final double clientSpeed = Math.pow(0.3D, MathUtil.clamp(amplifier, 0, 255) + 1); // Clamped by the client
+        return serverSpeed / clientSpeed;
+    }
+
+    private void updateMiningFatigueCorrection(final PacketWrapper wrapper, final double correction) {
+        final ProtocolStorables26_3 storables = wrapper.user().storables(protocol);
+        if (storables.miningFatigueCorrection() == correction) {
+            return;
+        }
+
+        storables.setMiningFatigueCorrection(correction);
+
+        final PacketWrapper attributesPacket = wrapper.create(ClientboundPackets26_3.UPDATE_ATTRIBUTES);
+        attributesPacket.write(Types.VAR_INT, tracker(wrapper.user()).clientEntityId());
+        attributesPacket.write(Types.VAR_INT, 1); // Number of attributes
+        attributesPacket.write(Types.VAR_INT, BLOCK_BREAK_SPEED_ATTRIBUTE);
+        attributesPacket.write(Types.DOUBLE, storables.blockBreakSpeedBase());
+        writeModifiers(attributesPacket, storables.blockBreakSpeedModifiers(), correction);
+        attributesPacket.send(Protocol26_2To26_3.class);
+    }
+
+    private void writeModifiers(final PacketWrapper wrapper, final List<AttributeModifier> modifiers, final double correction) {
+        final boolean corrected = correction != 1D;
+        wrapper.write(Types.VAR_INT, corrected ? modifiers.size() + 1 : modifiers.size());
+        for (final AttributeModifier modifier : modifiers) {
+            wrapper.write(Types.STRING, modifier.id());
+            wrapper.write(Types.DOUBLE, modifier.amount());
+            wrapper.write(Types.BYTE, modifier.operation());
+        }
+        if (corrected) {
+            wrapper.write(Types.STRING, MINING_FATIGUE_MODIFIER);
+            wrapper.write(Types.DOUBLE, correction - 1D);
+            wrapper.write(Types.BYTE, ADD_MULTIPLIED_TOTAL);
+        }
     }
 
     private void handleGamemodes(final PacketWrapper wrapper) {
