@@ -211,7 +211,7 @@ public class EntityPacketRewriter1_11 extends EntityRewriter<ClientboundPackets1
             }
 
             // Process per type
-            if (!type.is(EntityType.HORSE) && data.id() == 15 || data.id() == 16) {
+            if (!type.is(EntityType.HORSE) && (data.id() == 15 || data.id() == 16)) {
                 event.cancel();
                 return;
             }
