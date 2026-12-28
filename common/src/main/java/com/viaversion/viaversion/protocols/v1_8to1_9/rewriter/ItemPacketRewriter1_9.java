@@ -70,7 +70,7 @@ public class ItemPacketRewriter1_9 extends ItemRewriter<ClientboundPackets1_8, S
                                 propertyPacket.write(Types.UNSIGNED_BYTE, windowId);
                                 propertyPacket.write(Types.SHORT, property);
                                 propertyPacket.write(Types.SHORT, enchantID);
-                            }).scheduleSend(Protocol1_8To1_9.class);
+                            }).sendAfter(wrapper, Protocol1_8To1_9.class);
 
                             wrapper.set(Types.SHORT, 0, (short) (property + 3));
                             wrapper.set(Types.SHORT, 1, level);
@@ -319,7 +319,7 @@ public class ItemPacketRewriter1_9 extends ItemRewriter<ClientboundPackets1_8, S
                             w.write(Types.BYTE, windowID);
                             w.write(Types.SHORT, slot);
                             w.write(Types.ITEM1_8, null);
-                        }).scheduleSend(Protocol1_8To1_9.class);
+                        }).sendAfter(wrapper, Protocol1_8To1_9.class);
                         // Finally reset to simulate throwing item
                         wrapper.set(Types.BYTE, 1, (byte) 0); // Set button to 0
                         wrapper.set(Types.BYTE, 2, (byte) 0); // Set mode to 0

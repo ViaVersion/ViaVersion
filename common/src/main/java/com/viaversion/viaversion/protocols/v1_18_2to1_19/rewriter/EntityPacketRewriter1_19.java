@@ -203,7 +203,7 @@ public final class EntityPacketRewriter1_19 extends EntityRewriter<ClientboundPa
                     // Disable the chat preview
                     final PacketWrapper displayPreviewPacket = wrapper.create(ClientboundPackets1_19.SET_DISPLAY_CHAT_PREVIEW);
                     displayPreviewPacket.write(Types.BOOLEAN, false);
-                    displayPreviewPacket.scheduleSend(Protocol1_18_2To1_19.class);
+                    displayPreviewPacket.sendAfter(wrapper, Protocol1_18_2To1_19.class);
                 });
             }
         });

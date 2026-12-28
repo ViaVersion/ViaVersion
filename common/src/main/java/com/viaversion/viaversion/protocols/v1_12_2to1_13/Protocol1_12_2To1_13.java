@@ -60,7 +60,6 @@ import com.viaversion.viaversion.protocols.v1_12_2to1_13.rewriter.EntityPacketRe
 import com.viaversion.viaversion.protocols.v1_12_2to1_13.rewriter.ItemPacketRewriter1_13;
 import com.viaversion.viaversion.protocols.v1_12_2to1_13.rewriter.WorldPacketRewriter1_13;
 import com.viaversion.viaversion.protocols.v1_12_2to1_13.storage.BlockConnectionStorage;
-import com.viaversion.viaversion.protocols.v1_12_2to1_13.storage.BlockStorage;
 import com.viaversion.viaversion.protocols.v1_12_2to1_13.storage.ProtocolStorables1_13;
 import com.viaversion.viaversion.protocols.v1_12_2to1_13.storage.TabCompleteTracker;
 import com.viaversion.viaversion.protocols.v1_12to1_12_1.packet.ClientboundPackets1_12_1;
@@ -143,7 +142,7 @@ public class Protocol1_12_2To1_13 extends AbstractProtocol<ClientboundPackets1_1
                 wrapper.write(Types.STRING, "minecraft:ask_server"); // Ask server
 
                 wrapper.write(Types.VAR_INT, 0); // Root node index
-            }).scheduleSend(Protocol1_12_2To1_13.class);
+            }).sendAfter(w, Protocol1_12_2To1_13.class);
 
             // Send tags packet
             final PacketWrapper tagsPacket = w.create(ClientboundPackets1_13.UPDATE_TAGS, wrapper -> {
@@ -170,7 +169,7 @@ public class Protocol1_12_2To1_13 extends AbstractProtocol<ClientboundPackets1_1
                 // Make sure it's included in the configuration packets as it may already be required for registry data
                 tagsPacket.send(Protocol1_12_2To1_13.class);
             } else {
-                tagsPacket.scheduleSend(Protocol1_12_2To1_13.class);
+                tagsPacket.sendAfter(w, Protocol1_12_2To1_13.class);
             }
         };
 

@@ -298,7 +298,7 @@ public class WorldPacketRewriter1_14 {
                     PacketWrapper difficultyPacket = wrapper.create(ClientboundPackets1_14.CHANGE_DIFFICULTY);
                     difficultyPacket.write(Types.UNSIGNED_BYTE, difficulty);
                     difficultyPacket.write(Types.BOOLEAN, false); // Unknown value added in 19w11a
-                    difficultyPacket.scheduleSend(protocol.getClass());
+                    difficultyPacket.sendAfter(wrapper, protocol.getClass());
 
                     // Update the view distance after
                     sendViewDistancePacketAfter(wrapper);

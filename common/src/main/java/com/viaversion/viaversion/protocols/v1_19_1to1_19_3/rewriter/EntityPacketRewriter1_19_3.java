@@ -56,7 +56,7 @@ public final class EntityPacketRewriter1_19_3 extends EntityRewriter<Clientbound
                 // Make sure it's included in the configuration packets
                 enableFeaturesPacket.send(Protocol1_19_1To1_19_3.class);
             } else {
-                enableFeaturesPacket.scheduleSend(Protocol1_19_1To1_19_3.class);
+                enableFeaturesPacket.sendAfter(wrapper, Protocol1_19_1To1_19_3.class);
             }
         });
 

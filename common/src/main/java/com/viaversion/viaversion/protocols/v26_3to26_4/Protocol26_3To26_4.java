@@ -290,12 +290,9 @@ public final class Protocol26_3To26_4 extends AbstractProtocol<ClientboundPacket
                 return;
             }
 
-            wrapper.send(Protocol26_3To26_4.class);
-            wrapper.cancel();
-
             final PacketWrapper applyOptions = wrapper.create(ClientboundLoginPackets.APPLY_OPTIONS);
             applyOptions.write(Types.BYTE, COMPRESSION_OPTION);
-            applyOptions.send(Protocol26_3To26_4.class);
+            applyOptions.sendAfter(wrapper, Protocol26_3To26_4.class);
         });
 
         registryDataRewriter.addEntries("jukebox_song", Protocol1_21_11To26_1.createJukeboxPlayableEntry("flurry"));

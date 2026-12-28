@@ -48,7 +48,7 @@ public class EntityPacketRewriter1_12 extends EntityRewriter<ClientboundPackets1
                     // Reset recipes
                     if (wrapper.user().getProtocolInfo().protocolVersion().newerThanOrEqualTo(ProtocolVersion.v1_13)) {
                         wrapper.create(ClientboundPackets1_13.UPDATE_RECIPES, packetWrapper -> packetWrapper.write(Types.VAR_INT, 0))
-                            .scheduleSend(Protocol1_12_2To1_13.class);
+                            .sendAfter(wrapper, Protocol1_12_2To1_13.class);
                     }
                 });
             }

@@ -172,7 +172,7 @@ public class EntityPacketRewriter1_14 extends EntityRewriter<ClientboundPackets1
                         }
                         entityDataList.add(new EntityData(12, Types1_14.ENTITY_DATA_TYPES.optionalBlockPositionType, null));
                         entityDataPacket.write(Types1_14.ENTITY_DATA_LIST, entityDataList);
-                        entityDataPacket.scheduleSend(Protocol1_13_2To1_14.class);
+                        entityDataPacket.sendAfter(wrapper, Protocol1_13_2To1_14.class);
                     }
                 });
             }
@@ -191,7 +191,7 @@ public class EntityPacketRewriter1_14 extends EntityRewriter<ClientboundPackets1
                     PacketWrapper difficultyPacket = wrapper.create(ClientboundPackets1_14.CHANGE_DIFFICULTY);
                     difficultyPacket.write(Types.UNSIGNED_BYTE, difficulty);
                     difficultyPacket.write(Types.BOOLEAN, false); // Unknown value added in 19w11a
-                    difficultyPacket.scheduleSend(protocol.getClass());
+                    difficultyPacket.sendAfter(wrapper, protocol.getClass());
 
                     wrapper.passthrough(Types.UNSIGNED_BYTE); // Max Players
                     wrapper.passthrough(Types.STRING); // Level Type
@@ -239,7 +239,7 @@ public class EntityPacketRewriter1_14 extends EntityRewriter<ClientboundPackets1
                     List<EntityData> entityDataList = new ArrayList<>();
                     entityDataList.add(new EntityData(6, Types1_14.ENTITY_DATA_TYPES.poseType, 6));
                     entityDataPacket.write(Types1_14.ENTITY_DATA_LIST, entityDataList);
-                    entityDataPacket.scheduleSend(Protocol1_13_2To1_14.class);
+                    entityDataPacket.sendAfter(wrapper, Protocol1_13_2To1_14.class);
                 }
             }
         });
