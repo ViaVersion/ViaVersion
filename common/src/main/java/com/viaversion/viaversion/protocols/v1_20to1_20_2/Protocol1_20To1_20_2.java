@@ -26,6 +26,7 @@ import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.data.MappingData;
 import com.viaversion.viaversion.api.data.MappingDataBase;
 import com.viaversion.viaversion.api.minecraft.entities.EntityTypes1_19_4;
+import com.viaversion.viaversion.api.platform.providers.ViaProviders;
 import com.viaversion.viaversion.api.protocol.AbstractProtocol;
 import com.viaversion.viaversion.api.protocol.packet.Direction;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
@@ -46,6 +47,7 @@ import com.viaversion.viaversion.protocols.v1_20to1_20_2.packet.ClientboundConfi
 import com.viaversion.viaversion.protocols.v1_20to1_20_2.packet.ClientboundPackets1_20_2;
 import com.viaversion.viaversion.protocols.v1_20to1_20_2.packet.ServerboundConfigurationPackets1_20_2;
 import com.viaversion.viaversion.protocols.v1_20to1_20_2.packet.ServerboundPackets1_20_2;
+import com.viaversion.viaversion.protocols.v1_20to1_20_2.provider.ConfigurationCompletionProvider;
 import com.viaversion.viaversion.protocols.v1_20to1_20_2.rewriter.BlockItemPacketRewriter1_20_2;
 import com.viaversion.viaversion.protocols.v1_20to1_20_2.rewriter.BlockRewriter1_20_2;
 import com.viaversion.viaversion.protocols.v1_20to1_20_2.rewriter.EntityPacketRewriter1_20_2;
@@ -168,18 +170,21 @@ public final class Protocol1_20To1_20_2 extends AbstractProtocol<ClientboundPack
         registerServerbound(State.CONFIGURATION, ServerboundConfigurationPackets1_20_2.FINISH_CONFIGURATION.getId(), -1, wrapper -> {
             wrapper.cancel();
 
-            final ProtocolStorables1_20_2 storables = wrapper.user().storables(this);
+            final UserConnection connection = wrapper.user();
+            final ProtocolStorables1_20_2 storables = connection.storables(this);
             final ConfigurationState configurationState = storables.configurationState();
+            if (configurationState.bridgePhase() == BridgePhase.FINISHING_CONFIGURATION) {
+                return;
+            }
             if (!configurationState.queuedOrSentJoinGame()) {
                 // Later protocols may have already changed the state
-                wrapper.user().getProtocolInfo().setClientState(State.CONFIGURATION);
+                connection.getProtocolInfo().setClientState(State.CONFIGURATION);
                 return;
             }
 
-            wrapper.user().getProtocolInfo().setClientState(State.PLAY);
-            configurationState.setBridgePhase(BridgePhase.NONE);
-            configurationState.sendQueuedPackets(wrapper.user());
-            configurationState.clear();
+            connection.getProtocolInfo().setClientState(State.PLAY);
+            final ConfigurationCompletionProvider provider = Via.getManager().getProviders().get(ConfigurationCompletionProvider.class);
+            configurationState.finishConfiguration(connection, provider);
         });
         registerServerbound(State.CONFIGURATION, ServerboundConfigurationPackets1_20_2.CLIENT_INFORMATION.getId(), -1, wrapper -> {
             final ConfigurationState.ClientInformation clientInformation = new ConfigurationState.ClientInformation(
@@ -286,6 +291,11 @@ public final class Protocol1_20To1_20_2 extends AbstractProtocol<ClientboundPack
         if (phase == BridgePhase.NONE) {
             super.transform(direction, state, packetWrapper);
             return;
+        }
+
+        if (phase == BridgePhase.FINISHING_CONFIGURATION) {
+            configurationBridge.addClientboundPacketToQueue(packetWrapper);
+            throw CancelException.generate();
         }
 
         final int unmappedId = packetWrapper.getId();
@@ -409,6 +419,11 @@ public final class Protocol1_20To1_20_2 extends AbstractProtocol<ClientboundPack
     @Override
     public MappingData getMappingData() {
         return MAPPINGS;
+    }
+
+    @Override
+    public void register(final ViaProviders providers) {
+        providers.register(ConfigurationCompletionProvider.class, new ConfigurationCompletionProvider());
     }
 
     @Override

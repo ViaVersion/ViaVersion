@@ -25,8 +25,10 @@ import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.protocols.v1_19_3to1_19_4.packet.ServerboundPackets1_19_4;
 import com.viaversion.viaversion.protocols.v1_20to1_20_2.Protocol1_20To1_20_2;
+import com.viaversion.viaversion.protocols.v1_20to1_20_2.provider.ConfigurationCompletionProvider;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import io.netty.channel.Channel;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -39,6 +41,7 @@ public class ConfigurationState implements StorableObject {
     private static final QueuedPacket[] EMPTY_PACKET_ARRAY = new QueuedPacket[0];
     private final List<QueuedPacket> packetQueue = new ArrayList<>();
     private BridgePhase bridgePhase = BridgePhase.NONE;
+    private @Nullable Object pendingCompletion;
     private QueuedPacket joinGamePacket;
     private boolean queuedJoinGame;
     private CompoundTag lastDimensionRegistry;
@@ -94,6 +97,7 @@ public class ConfigurationState implements StorableObject {
         final QueuedPacket queued = toQueuedPacket(wrapper, false, false);
         final int bytes = queued.buf().readableBytes();
         if (queuedServerboundPackets >= MAX_SERVERBOUND_QUEUED_PACKETS || queuedServerboundBytes + bytes > MAX_SERVERBOUND_QUEUED_BYTES) {
+            queued.buf().release();
             wrapper.user().disconnect("Sent too many packets during config phase");
             return;
         }
@@ -110,12 +114,21 @@ public class ConfigurationState implements StorableObject {
         // Don't write the packet id to the buffer
         //noinspection deprecation
         wrapper.setId(-1);
-        wrapper.writeToBuffer(copy);
-        return new QueuedPacket(copy, clientbound, packetType, packetId, skipCurrentPipeline);
+        try {
+            wrapper.writeToBuffer(copy);
+            return new QueuedPacket(copy, clientbound, packetType, packetId, skipCurrentPipeline);
+        } catch (final Throwable t) {
+            copy.release();
+            throw t;
+        }
     }
 
     public void setJoinGamePacket(final PacketWrapper wrapper) {
-        this.joinGamePacket = toQueuedPacket(wrapper, true, true);
+        final QueuedPacket packet = toQueuedPacket(wrapper, true, true);
+        if (joinGamePacket != null) {
+            joinGamePacket.buf().release();
+        }
+        joinGamePacket = packet;
         queuedJoinGame = true;
     }
 
@@ -124,12 +137,38 @@ public class ConfigurationState implements StorableObject {
         for (final QueuedPacket packet : packetQueue) {
             packet.buf().release();
         }
+        packetQueue.clear();
         if (joinGamePacket != null) {
             joinGamePacket.buf().release();
+            joinGamePacket = null;
         }
+        resetBridge();
+    }
+
+    public void finishConfiguration(final UserConnection connection, final ConfigurationCompletionProvider provider) {
+        final Object completion = new Object();
+        pendingCompletion = completion;
+        bridgePhase = BridgePhase.FINISHING_CONFIGURATION;
+        provider.completeConfiguration(connection, () -> {
+            if (pendingCompletion != completion) {
+                return;
+            }
+
+            final Channel channel = connection.getChannel();
+            if (connection.isPendingDisconnect() || (channel != null && !channel.isOpen())) {
+                onRemove();
+                return;
+            }
+
+            sendQueuedPackets(connection, true);
+        });
     }
 
     public void sendQueuedPackets(final UserConnection connection) {
+        sendQueuedPackets(connection, false);
+    }
+
+    private void sendQueuedPackets(final UserConnection connection, final boolean finishingConfiguration) {
         final boolean hasJoinGamePacket = joinGamePacket != null;
         if (hasJoinGamePacket) {
             packetQueue.add(0, joinGamePacket);
@@ -152,10 +191,14 @@ public class ConfigurationState implements StorableObject {
 
         final QueuedPacket[] queuedPackets = packetQueue.toArray(EMPTY_PACKET_ARRAY);
         packetQueue.clear();
+        if (finishingConfiguration) {
+            // Sending the join can synchronously cause the platform to send play packets back.
+            resetBridge();
+        }
 
-        for (final QueuedPacket packet : queuedPackets) {
-            final PacketWrapper queuedWrapper;
-            try {
+        try {
+            for (final QueuedPacket packet : queuedPackets) {
+                final PacketWrapper queuedWrapper;
                 if (packet.packetType() != null) {
                     queuedWrapper = PacketWrapper.create(packet.packetType(), packet.buf(), connection);
                 } else {
@@ -168,15 +211,17 @@ public class ConfigurationState implements StorableObject {
                 } else {
                     queuedWrapper.sendToServer(Protocol1_20To1_20_2.class, packet.skipCurrentPipeline());
                 }
-            } finally {
+            }
+        } finally {
+            for (final QueuedPacket packet : queuedPackets) {
                 packet.buf().release();
             }
         }
     }
 
-    public void clear() {
-        packetQueue.clear();
+    private void resetBridge() {
         bridgePhase = BridgePhase.NONE;
+        pendingCompletion = null;
         queuedJoinGame = false;
         brandQueued = false;
         queuedServerboundBytes = 0;
@@ -188,7 +233,7 @@ public class ConfigurationState implements StorableObject {
     }
 
     public enum BridgePhase {
-        NONE, PROFILE_SENT, CONFIGURATION, REENTERING_CONFIGURATION
+        NONE, PROFILE_SENT, CONFIGURATION, REENTERING_CONFIGURATION, FINISHING_CONFIGURATION
     }
 
     public @Nullable PacketWrapper clientInformationPacket(final UserConnection connection) {
