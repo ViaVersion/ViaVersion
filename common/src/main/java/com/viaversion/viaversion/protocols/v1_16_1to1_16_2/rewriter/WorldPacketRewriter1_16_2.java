@@ -20,6 +20,7 @@ package com.viaversion.viaversion.protocols.v1_16_1to1_16_2.rewriter;
 import com.viaversion.viaversion.api.minecraft.BlockChangeRecord;
 import com.viaversion.viaversion.api.minecraft.BlockChangeRecord1_16_2;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
+import com.viaversion.viaversion.api.protocol.remapper.PacketHandler;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.api.type.types.chunk.ChunkType1_16;
 import com.viaversion.viaversion.api.type.types.chunk.ChunkType1_16_2;
@@ -36,7 +37,14 @@ public class WorldPacketRewriter1_16_2 {
     public static void register(Protocol1_16_1To1_16_2 protocol) {
         protocol.getBlockRewriter().registerLevelChunk(ClientboundPackets1_16.LEVEL_CHUNK, ChunkType1_16.TYPE, ChunkType1_16_2.TYPE);
 
-        protocol.registerClientbound(ClientboundPackets1_16.CHUNK_BLOCKS_UPDATE, ClientboundPackets1_16_2.SECTION_BLOCKS_UPDATE, wrapper -> {
+        protocol.registerClientbound(ClientboundPackets1_16.CHUNK_BLOCKS_UPDATE, ClientboundPackets1_16_2.SECTION_BLOCKS_UPDATE, sectionBlocksUpdateHandler(protocol, 16));
+    }
+
+    /**
+     * Returns the {@link ClientboundPackets1_16#CHUNK_BLOCKS_UPDATE}->{@link ClientboundPackets1_16_2#SECTION_BLOCKS_UPDATE} handler, also used by ViaLegacy for extended classic world heights.
+     */
+    public static PacketHandler sectionBlocksUpdateHandler(Protocol1_16_1To1_16_2 protocol, int sectionHeight) {
+        return wrapper -> {
             wrapper.cancel();
 
             int chunkX = wrapper.read(Types.INT);
@@ -46,7 +54,7 @@ public class WorldPacketRewriter1_16_2 {
             chunkPosition |= (chunkX & 0x3FFFFFL) << 42;
             chunkPosition |= (chunkZ & 0x3FFFFFL) << 20;
 
-            List<BlockChangeRecord>[] sectionRecords = new List[16];
+            List<BlockChangeRecord>[] sectionRecords = new List[sectionHeight];
             BlockChangeRecord[] blockChangeRecord = wrapper.read(Types.BLOCK_CHANGE_ARRAY);
             for (BlockChangeRecord record : blockChangeRecord) {
                 int chunkY = record.getY() >> 4;
@@ -71,6 +79,6 @@ public class WorldPacketRewriter1_16_2 {
                 newPacket.write(Types.VAR_LONG_BLOCK_CHANGE_ARRAY, sectionRecord.toArray(EMPTY_RECORDS));
                 newPacket.send(Protocol1_16_1To1_16_2.class);
             }
-        });
+        };
     }
 }
