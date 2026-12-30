@@ -168,10 +168,15 @@ public final class Protocol1_20To1_20_2 extends AbstractProtocol<ClientboundPack
         registerServerbound(State.CONFIGURATION, ServerboundConfigurationPackets1_20_2.FINISH_CONFIGURATION.getId(), -1, wrapper -> {
             wrapper.cancel();
 
-            wrapper.user().getProtocolInfo().setClientState(State.PLAY);
-
             final ProtocolStorables1_20_2 storables = wrapper.user().storables(this);
             final ConfigurationState configurationState = storables.configurationState();
+            if (!configurationState.queuedOrSentJoinGame()) {
+                // Later protocols may have already changed the state
+                wrapper.user().getProtocolInfo().setClientState(State.CONFIGURATION);
+                return;
+            }
+
+            wrapper.user().getProtocolInfo().setClientState(State.PLAY);
             configurationState.setBridgePhase(BridgePhase.NONE);
             configurationState.sendQueuedPackets(wrapper.user());
             configurationState.clear();

@@ -17,6 +17,7 @@
  */
 package com.viaversion.viaversion.protocol.shared_registration.def.base;
 
+import com.viaversion.viaversion.api.connection.ProtocolInfo;
 import com.viaversion.viaversion.api.data.entity.EntityTracker;
 import com.viaversion.viaversion.api.protocol.packet.ClientboundPacketType;
 import com.viaversion.viaversion.api.protocol.packet.ServerboundPacketType;
@@ -33,7 +34,12 @@ public final class ConfigurationRegistrations {
 
     public static <CU extends ClientboundPacketType, SU extends ServerboundPacketType> void registerConfigurationStateSwitching(final RegistrationContext<CU, SU> ctx) {
         ctx.serverbound(ServerboundPackets1_20_2.CONFIGURATION_ACKNOWLEDGED,
-            packetType -> ctx.protocol().registerServerbound(packetType, wrapper -> wrapper.user().getProtocolInfo().setClientState(State.CONFIGURATION)),
+            packetType -> ctx.protocol().registerServerbound(packetType, wrapper -> {
+                final ProtocolInfo info = wrapper.user().getProtocolInfo();
+                if (info.getServerState() == State.CONFIGURATION) {
+                    info.setClientState(State.CONFIGURATION);
+                }
+            }),
             PacketBound.ADDED_AT_MIN
         );
 
@@ -48,7 +54,12 @@ public final class ConfigurationRegistrations {
         }), PacketBound.ADDED_AT_MIN);
 
         ctx.serverbound(ServerboundConfigurationPackets1_20_2.FINISH_CONFIGURATION,
-            packetType -> ctx.protocol().registerServerbound(packetType, wrapper -> wrapper.user().getProtocolInfo().setClientState(State.PLAY)),
+            packetType -> ctx.protocol().registerServerbound(packetType, wrapper -> {
+                final ProtocolInfo info = wrapper.user().getProtocolInfo();
+                if (info.getServerState() == State.PLAY) {
+                    info.setClientState(State.PLAY);
+                }
+            }),
             PacketBound.ADDED_AT_MIN
         );
 
