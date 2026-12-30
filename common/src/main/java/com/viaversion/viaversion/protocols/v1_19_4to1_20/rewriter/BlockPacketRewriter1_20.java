@@ -29,6 +29,7 @@ import com.viaversion.viaversion.protocols.v1_19_3to1_19_4.packet.ClientboundPac
 import com.viaversion.viaversion.protocols.v1_19_4to1_20.Protocol1_19_4To1_20;
 import com.viaversion.viaversion.rewriter.BlockRewriter;
 import com.viaversion.viaversion.util.ComponentUtil;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 public final class BlockPacketRewriter1_20 extends BlockRewriter<ClientboundPackets1_19_4> {
 
@@ -48,15 +49,15 @@ public final class BlockPacketRewriter1_20 extends BlockRewriter<ClientboundPack
 
         final ListTag<StringTag> messages = new ListTag<>(StringTag.class);
         for (int i = 1; i < 5; i++) {
-            final Tag text = tag.remove("Text" + i);
-            messages.add(text instanceof StringTag ? (StringTag) text : new StringTag(ComponentUtil.emptyJsonComponentString()));
+            final StringTag text = normalizeSignLine(tag.remove("Text" + i));
+            messages.add(text != null ? text : new StringTag(ComponentUtil.emptyJsonComponentString()));
         }
         frontText.put("messages", messages);
 
         final ListTag<StringTag> filteredMessages = new ListTag<>(StringTag.class);
         for (int i = 1; i < 5; i++) {
-            final Tag text = tag.remove("FilteredText" + i);
-            filteredMessages.add(text instanceof StringTag ? (StringTag) text : messages.get(i - 1));
+            final StringTag text = normalizeSignLine(tag.remove("FilteredText" + i));
+            filteredMessages.add(text != null ? text : messages.get(i - 1));
         }
         if (!filteredMessages.equals(messages)) {
             frontText.put("filtered_messages", filteredMessages);
@@ -71,5 +72,15 @@ public final class BlockPacketRewriter1_20 extends BlockRewriter<ClientboundPack
         if (glowing != null) {
             frontText.put("has_glowing_text", glowing);
         }
+    }
+
+    private static @Nullable StringTag normalizeSignLine(final @Nullable Tag tag) {
+        if (!(tag instanceof StringTag text)) {
+            return null;
+        }
+
+        // The 1.20 sign codec expects a component for every line.
+        final String value = text.getValue().trim();
+        return value.isEmpty() || value.equals("null") ? new StringTag(ComponentUtil.emptyJsonComponentString()) : text;
     }
 }
