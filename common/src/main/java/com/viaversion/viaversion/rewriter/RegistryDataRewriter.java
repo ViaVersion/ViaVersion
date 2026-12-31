@@ -28,6 +28,7 @@ import com.viaversion.viaversion.api.data.Mappings;
 import com.viaversion.viaversion.api.data.entity.DimensionData;
 import com.viaversion.viaversion.api.data.entity.EntityTracker;
 import com.viaversion.viaversion.api.minecraft.RegistryEntry;
+import com.viaversion.viaversion.api.minecraft.item.data.EnumTypes;
 import com.viaversion.viaversion.api.protocol.Protocol;
 import com.viaversion.viaversion.api.protocol.packet.ClientboundPacketType;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
@@ -35,6 +36,7 @@ import com.viaversion.viaversion.api.protocol.packet.State;
 import com.viaversion.viaversion.api.rewriter.ComponentRewriter;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.data.entity.DimensionDataImpl;
+import com.viaversion.viaversion.rewriter.text.ComponentRewriterBase;
 import com.viaversion.viaversion.util.Key;
 import com.viaversion.viaversion.util.KeyMappings;
 import com.viaversion.viaversion.util.TagUtil;
@@ -554,10 +556,12 @@ public class RegistryDataRewriter implements com.viaversion.viaversion.api.rewri
                 updateEnchantmentTerm(childTerm);
             }
         } else if (Key.equals(condition, "entity_properties")) {
+            updateEntityPredicate(term.getCompoundTag("predicate"));
+        } else if (Key.equals(condition, "damage_source_properties")) {
             final CompoundTag predicate = term.getCompoundTag("predicate");
             if (predicate != null) {
-                updateType(predicate, "type", protocol.getMappingData().getEntityMappings());
-                updateType(predicate, "entity_type", protocol.getMappingData().getEntityMappings());
+                updateEntityPredicate(predicate.getCompoundTag("source_entity"));
+                updateEntityPredicate(predicate.getCompoundTag("direct_entity"));
             }
         } else if (Key.equals(condition, "block_state_property")) {
             updateType(term, "block", protocol.getMappingData().getFullBlockMappings());
@@ -572,6 +576,26 @@ public class RegistryDataRewriter implements com.viaversion.viaversion.api.rewri
                 }
             }
         }
+    }
+
+    private void updateEntityPredicate(@Nullable final CompoundTag predicate) {
+        if (predicate == null) {
+            return;
+        }
+
+        // Namespaced in 26.2+
+        final FullMappings entityMappings = protocol.getMappingData().getEntityMappings();
+        updateType(predicate, "type", entityMappings);
+        updateType(predicate, TagUtil.getNamespacedTagKey(predicate, "entity_type"), entityMappings);
+
+        final CompoundTag effects = TagUtil.getNamespacedCompoundTag(predicate, "effects");
+        if (effects != null) {
+            effects.keySet().removeIf(this::isUnmappedMobEffect);
+        }
+
+        updateEntityPredicate(TagUtil.getNamespacedCompoundTag(predicate, "vehicle"));
+        updateEntityPredicate(TagUtil.getNamespacedCompoundTag(predicate, "passenger"));
+        updateEntityPredicate(TagUtil.getNamespacedCompoundTag(predicate, "targeted_entity"));
     }
 
     private void updateAttributesFields(final CompoundTag effects) {
@@ -615,6 +639,8 @@ public class RegistryDataRewriter implements com.viaversion.viaversion.api.rewri
             }
         } else if (effect.equals("replace_disk") || effect.equals("replace_block")) {
             updateBlockStateProvider(effectTag.getCompoundTag("block_state"));
+        } else if (effect.equals("apply_mob_effect")) {
+            removeUnmappedMobEffects(effectTag, "to_apply");
         }
 
         final Consumer<CompoundTag> rewriter = enchantmentEffectHandlers.get(effect);
@@ -623,6 +649,21 @@ public class RegistryDataRewriter implements com.viaversion.viaversion.api.rewri
         } else if (effect.equals("play_sound")) {
             updateType(effectTag, "sound", protocol.getMappingData().getFullSoundMappings());
         }
+    }
+
+    private void removeUnmappedMobEffects(final CompoundTag tag, final String key) {
+        final Tag effects = tag.get(key);
+        if (effects instanceof final StringTag effectTag) {
+            if (isUnmappedMobEffect(effectTag.getValue())) {
+                tag.put(key, new ListTag<>(StringTag.class));
+            }
+        } else if (effects instanceof final ListTag<?> effectsTag) {
+            effectsTag.getValue().removeIf(effectTag -> effectTag instanceof final StringTag stringTag && isUnmappedMobEffect(stringTag.getValue()));
+        }
+    }
+
+    private boolean isUnmappedMobEffect(final String effect) {
+        return ComponentRewriterBase.isUnmapped(effect, EnumTypes.MOB_EFFECT, protocol.getMappingData().getMobEffectMappings());
     }
 
     public void updateBlockStateProviders(final RegistryEntry[] entries) {

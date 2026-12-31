@@ -535,11 +535,11 @@ public abstract class ComponentRewriterBase<C extends ClientboundPacketType> imp
         final Mappings potionMappings = protocol.getMappingData().getPotionMappings();
         final Tag potionContents = TagUtil.getNamespacedTag(componentsTag, "potion_contents");
         if (potionContents instanceof final CompoundTag potionContentsTag) {
-            if (isUnmapped(potionContentsTag.getStringTag("potion"), EnumTypes.POTION, potionMappings)) {
+            if (isUnmapped(potionContentsTag.getString("potion"), EnumTypes.POTION, potionMappings)) {
                 potionContentsTag.remove("potion");
             }
             removeUnmappedEffects(potionContentsTag.getListTag("custom_effects", CompoundTag.class), effectMappings);
-        } else if (potionContents instanceof final StringTag potionTag && isUnmapped(potionTag, EnumTypes.POTION, potionMappings)) {
+        } else if (potionContents instanceof final StringTag potionTag && isUnmapped(potionTag.getValue(), EnumTypes.POTION, potionMappings)) {
             removeDataComponents(componentsTag, "potion_contents");
         }
 
@@ -548,16 +548,16 @@ public abstract class ComponentRewriterBase<C extends ClientboundPacketType> imp
 
     private void removeUnmappedEffects(@Nullable final ListTag<CompoundTag> effects, @Nullable final Mappings mappings) {
         if (effects != null) {
-            effects.getValue().removeIf(effectTag -> isUnmapped(effectTag.getStringTag("id"), EnumTypes.MOB_EFFECT, mappings));
+            effects.getValue().removeIf(effectTag -> isUnmapped(effectTag.getString("id"), EnumTypes.MOB_EFFECT, mappings));
         }
     }
 
-    private boolean isUnmapped(@Nullable final StringTag keyTag, final RegistryValueType type, @Nullable final Mappings mappings) {
-        if (keyTag == null || Mappings.isFullIdentity(mappings)) {
+    public static boolean isUnmapped(@Nullable final String key, final RegistryValueType type, @Nullable final Mappings mappings) {
+        if (key == null || Mappings.isFullIdentity(mappings)) {
             return false;
         }
 
-        final int id = type.idFromKey(keyTag.getValue());
+        final int id = type.idFromKey(key);
         return id != -1 && mappings.getNewId(id) == -1;
     }
 
