@@ -22,7 +22,6 @@ import com.viaversion.nbt.tag.ListTag;
 import com.viaversion.nbt.tag.StringTag;
 import com.viaversion.nbt.tag.Tag;
 import com.viaversion.viaversion.api.Via;
-import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.data.entity.DimensionData;
 import com.viaversion.viaversion.api.minecraft.GameMode;
 import com.viaversion.viaversion.api.minecraft.Particle;
@@ -285,7 +284,7 @@ public final class EntityPacketRewriter1_20_5 extends EntityRewriter<Clientbound
 
                     final byte gamemode = wrapper.get(Types.BYTE, 0);
                     final boolean creativeMode = gamemode == GameMode.CREATIVE.id();
-                    sendRangeAttributes(wrapper.user(), creativeMode);
+                    sendRangeAttributesAfter(wrapper, creativeMode);
                     tracker(wrapper.user()).setInstaBuild(creativeMode);
                 });
             }
@@ -302,7 +301,7 @@ public final class EntityPacketRewriter1_20_5 extends EntityRewriter<Clientbound
 
             final byte gamemode = wrapper.passthrough(Types.BYTE);
             final boolean creativeMode = gamemode == GameMode.CREATIVE.id();
-            sendRangeAttributes(wrapper.user(), creativeMode);
+            sendRangeAttributesAfter(wrapper, creativeMode);
             tracker(wrapper.user()).setInstaBuild(creativeMode);
 
             final ProtocolStorables1_20_5 storables = wrapper.user().storables(protocol);
@@ -320,13 +319,13 @@ public final class EntityPacketRewriter1_20_5 extends EntityRewriter<Clientbound
                     final PacketWrapper removeEffect = wrapper.create(ClientboundPackets1_20_5.REMOVE_MOB_EFFECT);
                     removeEffect.write(Types.VAR_INT, entityId);
                     removeEffect.write(Types.VAR_INT, effectId);
-                    removeEffect.send(Protocol1_20_3To1_20_5.class);
+                    removeEffect.sendAfter(wrapper, Protocol1_20_3To1_20_5.class);
 
-                    sendJumpStrength(wrapper.user(), Math.max(0.1D * (amplifier + 1), MIN_JUMP_BOOST));
+                    sendJumpStrengthAfter(wrapper, Math.max(0.1D * (amplifier + 1), MIN_JUMP_BOOST));
                     wrapper.cancel();
                     return;
                 }
-                sendJumpStrength(wrapper.user(), 0D);
+                sendJumpStrengthAfter(wrapper, 0D);
             }
             wrapper.write(Types.VAR_INT, (int) amplifier);
 
@@ -339,7 +338,7 @@ public final class EntityPacketRewriter1_20_5 extends EntityRewriter<Clientbound
             final int entityId = wrapper.passthrough(Types.VAR_INT);
             final int effectId = wrapper.passthrough(Types.VAR_INT);
             if (effectId == JUMP_BOOST_EFFECT && entityId == tracker(wrapper.user()).clientEntityId() && Via.getConfig().emulateNegativeJumpBoost()) {
-                sendJumpStrength(wrapper.user(), 0D);
+                sendJumpStrengthAfter(wrapper, 0D);
             }
         });
 
@@ -372,7 +371,7 @@ public final class EntityPacketRewriter1_20_5 extends EntityRewriter<Clientbound
             // Resend attributes either with their original list or with the creative range modifier added
             final int value = (int) Math.floor(wrapper.passthrough(Types.FLOAT) + 0.5F);
             final boolean creativeMode = value == GameMode.CREATIVE.id();
-            sendRangeAttributes(wrapper.user(), creativeMode);
+            sendRangeAttributesAfter(wrapper, creativeMode);
             tracker(wrapper.user()).setInstaBuild(creativeMode);
         });
 
@@ -441,30 +440,30 @@ public final class EntityPacketRewriter1_20_5 extends EntityRewriter<Clientbound
         }
     }
 
-    private void sendRangeAttributes(final UserConnection connection, final boolean creativeMode) {
-        final PacketWrapper wrapper = PacketWrapper.create(ClientboundPackets1_20_5.UPDATE_ATTRIBUTES, connection);
-        wrapper.write(Types.VAR_INT, tracker(connection).clientEntityId());
-        if (connection.getProtocolInfo().serverProtocolVersion().olderThanOrEqualTo(ProtocolVersion.v1_7_6)) {
+    private void sendRangeAttributesAfter(final PacketWrapper original, final boolean creativeMode) {
+        final PacketWrapper wrapper = original.create(ClientboundPackets1_20_5.UPDATE_ATTRIBUTES);
+        wrapper.write(Types.VAR_INT, tracker(original.user()).clientEntityId());
+        if (original.user().getProtocolInfo().serverProtocolVersion().olderThanOrEqualTo(ProtocolVersion.v1_7_6)) {
             wrapper.write(Types.VAR_INT, 3); // Number of attributes
             this.writeAttribute(wrapper, "generic.step_height", 0.5D, null, 0D);
         } else {
             wrapper.write(Types.VAR_INT, 2); // Number of attributes
         }
         this.writeAttribute(wrapper, "player.block_interaction_range", 4.5D, creativeMode ? CREATIVE_BLOCK_INTERACTION_RANGE : null, 0.5D);
-        if (connection.getProtocolInfo().serverProtocolVersion().olderThanOrEqualTo(ProtocolVersion.v1_13_2)) {
+        if (original.user().getProtocolInfo().serverProtocolVersion().olderThanOrEqualTo(ProtocolVersion.v1_13_2)) {
             this.writeAttribute(wrapper, "player.entity_interaction_range", 3D, creativeMode ? CREATIVE_ENTITY_INTERACTION_RANGE : null, 1D);
         } else {
             this.writeAttribute(wrapper, "player.entity_interaction_range", 3D, creativeMode ? CREATIVE_ENTITY_INTERACTION_RANGE : null, 2D);
         }
-        wrapper.scheduleSend(Protocol1_20_3To1_20_5.class);
+        wrapper.sendAfter(original, Protocol1_20_3To1_20_5.class);
     }
 
-    private void sendJumpStrength(final UserConnection connection, final double jumpBoost) {
-        final PacketWrapper wrapper = PacketWrapper.create(ClientboundPackets1_20_5.UPDATE_ATTRIBUTES, connection);
-        wrapper.write(Types.VAR_INT, tracker(connection).clientEntityId());
+    private void sendJumpStrengthAfter(final PacketWrapper original, final double jumpBoost) {
+        final PacketWrapper wrapper = original.create(ClientboundPackets1_20_5.UPDATE_ATTRIBUTES);
+        wrapper.write(Types.VAR_INT, tracker(original.user()).clientEntityId());
         wrapper.write(Types.VAR_INT, 1); // Number of attributes
         this.writeAttribute(wrapper, "generic.jump_strength", 0.42D, jumpBoost != 0D ? NEGATIVE_JUMP_BOOST : null, jumpBoost);
-        wrapper.scheduleSend(Protocol1_20_3To1_20_5.class);
+        wrapper.sendAfter(original, Protocol1_20_3To1_20_5.class);
     }
 
     private void writeAttribute(final PacketWrapper wrapper, final String attributeId, final double base, @Nullable final UUID modifierId, final double amount) {
