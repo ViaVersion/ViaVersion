@@ -20,6 +20,7 @@ package com.viaversion.viaversion.protocols.v26_2to26_3.storage;
 import com.viaversion.viaversion.api.minecraft.BlockPosition;
 import com.viaversion.viaversion.connection.ProtocolStorablesBase;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
@@ -30,6 +31,9 @@ public final class ProtocolStorables26_3 extends ProtocolStorablesBase {
     private short destroyDirection;
     private int destroyTicks;
     private boolean punched;
+    private double blockBreakSpeedBase = 1D;
+    private List<AttributeModifier> blockBreakSpeedModifiers = List.of();
+    private double miningFatigueCorrection = 1D;
 
     public Set<String> referencedDamageTypeTags() {
         return referencedDamageTypeTags;
@@ -78,5 +82,34 @@ public final class ProtocolStorables26_3 extends ProtocolStorablesBase {
 
         punched = false;
         return destroyTicks++;
+    }
+
+    public double blockBreakSpeedBase() {
+        return blockBreakSpeedBase;
+    }
+
+    public List<AttributeModifier> blockBreakSpeedModifiers() {
+        return blockBreakSpeedModifiers;
+    }
+
+    public void setBlockBreakSpeed(final double base, final List<AttributeModifier> modifiers) {
+        this.blockBreakSpeedBase = base;
+        this.blockBreakSpeedModifiers = modifiers;
+    }
+
+    /**
+     * Returns the factor the client's mining speed has to be multiplied with to match the server.
+     *
+     * @return mining speed factor, or 1 if no correction is needed
+     */
+    public double miningFatigueCorrection() {
+        return miningFatigueCorrection;
+    }
+
+    public void setMiningFatigueCorrection(final double miningFatigueCorrection) {
+        this.miningFatigueCorrection = miningFatigueCorrection;
+    }
+
+    public record AttributeModifier(String id, double amount, byte operation) {
     }
 }
