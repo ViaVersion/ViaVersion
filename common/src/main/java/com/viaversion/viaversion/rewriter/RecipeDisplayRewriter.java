@@ -19,6 +19,7 @@ package com.viaversion.viaversion.rewriter;
 
 import com.viaversion.viaversion.api.data.FullMappings;
 import com.viaversion.viaversion.api.data.MappingData;
+import com.viaversion.viaversion.api.data.Mappings;
 import com.viaversion.viaversion.api.minecraft.HolderSet;
 import com.viaversion.viaversion.api.minecraft.item.Item;
 import com.viaversion.viaversion.api.protocol.Protocol;
@@ -27,7 +28,11 @@ import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
 import com.viaversion.viaversion.api.rewriter.ItemRewriter;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.util.Key;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.ints.IntSet;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 // Base for 1.21.2 and onwards
@@ -59,11 +64,44 @@ public class RecipeDisplayRewriter<C extends ClientboundPacketType> {
             }
 
             final int stonecutterRecipesSize = wrapper.passthrough(Types.VAR_INT);
+            final List<int[]> stonecutterInputs = new ArrayList<>();
             for (int i = 0; i < stonecutterRecipesSize; i++) {
-                handleIngredient(wrapper);
+                final HolderSet input = wrapper.passthrough(Types.HOLDER_SET);
+                if (input.hasIds()) {
+                    stonecutterInputs.add(input.ids());
+                }
                 handleSlotDisplay(wrapper);
             }
+            rewriteStonecutterInputs(stonecutterInputs);
         });
+    }
+
+    private void rewriteStonecutterInputs(final List<int[]> inputs) {
+        final MappingData mappingData = protocol.getMappingData();
+        if (mappingData == null || mappingData.getItemMappings() == null) {
+            return;
+        }
+
+        final Mappings inverseMappings = mappingData.getItemMappings().inverse();
+        final IntSet existingInputs = new IntOpenHashSet();
+        for (final int[] ids : inputs) {
+            for (final int id : ids) {
+                final int mappedId = rewriteItemId(id);
+                if (inverseMappings.getNewId(mappedId) == id) {
+                    existingInputs.add(mappedId);
+                }
+            }
+        }
+
+        final FullMappings fullItemMappings = mappingData.getFullItemMappings();
+        final int unmatchedInput = fullItemMappings != null ? fullItemMappings.mappedId("barrier") : -1;
+        for (final int[] ids : inputs) {
+            for (int i = 0; i < ids.length; i++) {
+                final int mappedId = rewriteItemId(ids[i]);
+                final boolean conflicting = inverseMappings.getNewId(mappedId) != ids[i] && existingInputs.contains(mappedId);
+                ids[i] = conflicting && unmatchedInput != -1 ? unmatchedInput : mappedId;
+            }
+        }
     }
 
     public void registerRecipeBookAdd(final C packetType) {
